@@ -1,2 +1,19 @@
 # Moddo-JB
 AI 기반 둘레길 관광 및 지역 상권 활성화 플랫폼
+
+
+## 모두의 전북 웹앱
+
+`index.html`을 브라우저로 열면 바로 실행됩니다. 설치나 빌드가 필요 없고, GitHub Pages 같은 정적 호스팅에 그대로 올릴 수 있습니다.
+
+| 파일 | 역할 |
+| --- | --- |
+| `index.html`, `assets/app.js`, `assets/style.css` | 앱 본체 |
+| `qr.html` | 도장 QR 6개를 만들고 인쇄하는 운영자용 화면 |
+| `tools/build_data.py` | `data/`의 CSV를 `assets/data.js`로 변환 |
+
+- 도장 주소: `index.html#stamp-<jeonju|gunsan|iksan>-<eat|go>` (예: `index.html#stamp-jeonju-eat`)
+- 남기기 도장은 방명록을 쓰면 찍힙니다.
+- CSV를 바꾼 뒤에는 `python3 tools/build_data.py`를 실행하세요.
+- 시작 상태는 `assets/app.js`의 `initialState`에 있습니다.
+- 도장과 방명록은 접속한 브라우저의 localStorage에만 저장됩니다.

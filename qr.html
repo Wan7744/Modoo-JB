@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>모두의 전북 QR 인쇄</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+#base{display:block;width:100%;margin-block:4px 10px}
+#codes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:20px;padding-block:24px 48px}
+#codes li{border:2px solid var(--c);border-radius:10px;padding:18px;text-align:center;break-inside:avoid}
+#codes h2{color:var(--c);margin-bottom:8px}
+#codes svg{display:block;width:100%;height:auto}
+#codes a{font-size:13px;word-break:break-all}
+@media print{.noprint{display:none}#codes{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header class="top noprint"><div class="wrap"><h1>QR 인쇄</h1><p>운영자용 화면입니다. 가게와 관광지에 붙일 도장 QR 6개를 만듭니다.</p></div></header>
+<main class="wrap">
+  <section class="noprint">
+    <label for="base">앱 주소 (휴대폰에서 열리는 실제 배포 주소)</label>
+    <input id="base" type="url" autocomplete="off">
+    <p id="warn" role="status"></p>
+    <button class="main" type="button" id="print">인쇄하기</button>
+  </section>
+  <ul id="codes"></ul>
+</main>
+<script src="assets/qrcode.js"></script>
+<script>
+{
+  const REGIONS = [['jeonju', '전주'], ['gunsan', '군산'], ['iksan', '익산']];
+  const MISSIONS = [['eat', '먹기'], ['go', '가기']];
+  const base = document.getElementById('base');
+  const codes = document.getElementById('codes');
+  const warn = document.getElementById('warn');
+  const draw = () => {
+    codes.replaceChildren();
+    warn.textContent = '';
+    let url;
+    try { url = new URL(base.value.trim()); } catch { warn.textContent = 'https:// 로 시작하는 주소를 넣어 주세요.'; return; }
+    if (url.protocol === 'file:' || /^(localhost|127\.)/.test(url.hostname)) {
+      warn.textContent = '지금 주소는 이 컴퓨터에서만 열려요. 휴대폰으로 찍으려면 배포한 주소로 바꿔 주세요.';
+    }
+    for (const [region, name] of REGIONS) for (const [mission, label] of MISSIONS) {
+      url.hash = `stamp-${region}-${mission}`;
+      const qr = qrcode(0, 'M');
+      qr.addData(url.href);
+      qr.make();
+      const li = document.createElement('li');
+      li.dataset.region = region;
+      li.innerHTML = `<h2>${name} ${label}</h2>${qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}<a target="_blank" rel="noopener"></a>`;
+      const a = li.querySelector('a');
+      a.href = a.textContent = url.href;
+      codes.append(li);
+    }
+  };
+  base.value = new URL('index.html', location.href).href;
+  base.oninput = draw;
+  document.getElementById('print').onclick = () => window.print();
+  draw();
+}
+</script>
+</body>
+</html>
