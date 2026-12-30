@@ -306,7 +306,7 @@
     return `도장 ${3 - left.length}/3`;
   }
 
-  const spotHtml = p => `<li><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>
+  const spotHtml = p => `<li id="spot-${p.id}"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>
     <dl><div><dt>주소</dt><dd>${esc(p.addr)}</dd></div>
     <div><dt>시간</dt><dd>${p.hours ? esc(p.hours) : '방문 전 전화로 확인'}</dd></div>
     <div><dt>시설</dt><dd>주차장 ${p.parking ? '있음' : '없음'}, 화장실 ${p.toilet ? '있음' : '없음'}</dd></div></dl>
@@ -486,6 +486,88 @@
     };
   }
 
+  /* ---------- 추천 ---------- */
+
+  const EXAMPLES = ['한옥마을에서 놀고 있는데 카페 가고 싶어', '아이랑 갈 만한 곳 추천해줘', '은파 근처에서 국밥 먹고 싶어'];
+  const answer = $('#answer');
+  let asking = null; // 진행 중인 질문. 새로 물으면 앞의 것은 취소한다
+  let lastWant = null;
+
+  function closeAnswer() {
+    if (asking) asking.abort();
+    asking = null;
+    answer.hidden = true;
+  }
+
+  function showAnswer(html) {
+    answer.innerHTML = `<button type="button" class="close" data-close aria-label="추천 닫기"></button><div aria-live="polite">${html}</div>`;
+    answer.hidden = false;
+    answer.scrollTop = 0;
+  }
+
+  const chips = list => `<p class="chips">${list.join('')}</p>`;
+  const sightHtml = p => `<li><a href="#${p.region}" data-spot="${p.id}"><b>${esc(p.name)}</b><span class="far">${p.m === undefined ? byId(p.region).name : distance(p.m)}</span><small>${esc(p.desc)}</small></a></li>`;
+  const pickHtml = p => shopHtml(p).replace('<small>', `<small>${esc(p.from)} 기준 · `);
+
+  function showResult(r, question) {
+    lastWant = r.want;
+    const { shops = [], sights = [], choose = [] } = r;
+    showAnswer(`<small>${r.ai ? 'AI 추천' : '키워드 추천'} · ${esc(question)}</small><h2>${esc(r.text)}</h2>
+      ${shops.length ? `<ul class="shops">${shops.map(pickHtml).join('')}</ul><small>업종과 직선거리로 고른 결과예요. 영업 여부는 지도에서 확인해 주세요.</small>` : ''}
+      ${sights.length ? `<ul class="shops">${sights.map(sightHtml).join('')}</ul>` : ''}
+      ${choose.length ? `${shops.length ? '<h3>다른 관광지 근처에서 찾기</h3>' : ''}${chips(choose.map(p => `<button type="button" data-place="${p.id}">${esc(p.name)}</button>`))}` : ''}`);
+  }
+
+  const here = () => {
+    const t = current();
+    return t ? { region: t.id, place: spotNow(t.id).id } : {};
+  };
+
+  async function askFor(question) {
+    if (asking) asking.abort();
+    const mine = asking = new AbortController();
+    showAnswer(`<small>${esc(question)}</small><h2>추천할 곳을 찾고 있어요</h2>`);
+    const r = await window.Recommend.ask(question, here(), mine.signal);
+    if (asking !== mine) return;
+    asking = null;
+    showResult(r, question);
+  }
+
+  function setupAsk() {
+    const input = $('#ask-text');
+    $('#ask-form').onsubmit = e => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) { showExamples(); input.focus(); return; }
+      input.dataset.last = q;
+      askFor(q);
+    };
+    const showExamples = () => showAnswer(`<h2>이렇게 물어보세요</h2>${chips(EXAMPLES.map(t => `<button type="button" data-example>${t}</button>`))}`);
+    input.onfocus = () => { if (answer.hidden && !input.value) showExamples(); };
+    answer.onclick = e => {
+      const b = e.target.closest('button, a[data-spot]');
+      if (!b) return;
+      if (b.matches('[data-close]')) closeAnswer();
+      else if (b.matches('[data-example]')) {
+        input.value = input.dataset.last = b.textContent;
+        askFor(b.textContent);
+      } else if (b.dataset.place) {
+        const want = { ...lastWant, place: b.dataset.place };
+        showResult({ want, ai: false, ...window.Recommend.pick(want) }, input.dataset.last);
+      } else if (b.dataset.spot) {
+        e.preventDefault();
+        const region = b.hash.slice(1);
+        closeAnswer();
+        if (!current() || current().id !== region) {
+          history.pushState(null, '', `#${region}`);
+          render();
+        }
+        document.getElementById(`spot-${b.dataset.spot}`).scrollIntoView();
+      }
+    };
+    $('#ask').onkeydown = e => { if (e.key === 'Escape') closeAnswer(); };
+  }
+
   /* ---------- 화면 전환 ---------- */
 
   const current = () => {
@@ -504,6 +586,7 @@
   function route() {
     const box = $('#popup');
     if (box.open) box.close();
+    closeAnswer();
     const qr = /^#stamp-([a-z]+)-([a-z]+)(?:-([0-9a-f]{8}))?$/.exec(location.hash);
     if (qr) openQr(qr[1], qr[2], qr[3]);
     else {
@@ -532,5 +615,6 @@
     if (tile) refreshRegion(tile.id);
     else renderHome();
   });
+  setupAsk();
   route();
 })();

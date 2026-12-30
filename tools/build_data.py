@@ -1,4 +1,4 @@
-"""data/ 의 CSV를 앱이 읽는 assets/data.js 로 변환한다.
+"""data/ 의 CSV를 앱이 읽는 assets/data.js, assets/shops.js 로 변환한다.
 
 사용법: python3 tools/build_data.py
 """
@@ -6,15 +6,19 @@ import csv
 import json
 import math
 import zlib
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOURISM = ROOT / "data" / "tourism_original.csv"
 RESTAURANT = ROOT / "data" / "restraunt original.csv"
 OUT = ROOT / "assets" / "data.js"
+SHOPS_OUT = ROOT / "assets" / "shops.js"  # 추천 기능이 고르는 가게
 
 REGIONS = {"전주": "jeonju", "군산": "gunsan", "익산": "iksan"}
 PER_GROUP = 6  # 관광지마다 식사·카페를 각각 몇 곳 담을지
+PER_TYPE = 6  # 추천용: 관광지마다 업종별로 몇 곳 담을지
+MAX_METERS = 5000
 
 SNACK = {"카페", "빵/도넛", "떡/한과", "아이스크림/빙수", "토스트/샌드위치/샐러드"}
 # 주점과 일반 방문이 어려운 구내식당은 여행 추천에서 뺀다
@@ -60,6 +64,7 @@ def main():
         })
 
     out = {v: [] for v in REGIONS.values()}
+    picks = {}
     for r in read_csv(TOURISM):
         region = REGIONS[r["소재지"]]
         lat, lng = float(r["위도"]), float(r["경도"])
@@ -69,9 +74,15 @@ def main():
               "m": round(meters(lat, lng, s["lat"], s["lng"]))}
              for s in shops if s["region"] == region),
             key=lambda s: s["m"])
+        spot_id = f"{zlib.crc32(r['관광지명'].encode()):08x}"
+        picks[spot_id], per_type = [], Counter()
+        for s in near:
+            if s["m"] <= MAX_METERS and per_type[s["type"]] < PER_TYPE:
+                per_type[s["type"]] += 1
+                picks[spot_id].append(s)
         out[region].append({
             # QR 주소에 쓰는 번호. 이름으로 만들어 CSV 순서가 바뀌어도 그대로다
-            "id": f"{zlib.crc32(r['관광지명'].encode()):08x}",
+            "id": spot_id,
             "name": r["관광지명"],
             "addr": r["도로명 주소"].replace("전북특별자치도 ", ""),
             "lat": lat, "lng": lng,
@@ -87,6 +98,11 @@ def main():
     OUT.write_text(
         "// tools/build_data.py 가 만든 파일입니다. 직접 고치지 마세요.\n"
         f"window.SPOTS = {json.dumps(out, ensure_ascii=False, indent=1)};\n", encoding="utf-8")
+    SHOPS_OUT.write_text(
+        "// tools/build_data.py 가 만든 파일입니다. 직접 고치지 마세요.\nwindow.SHOPS = {\n"
+        + ",\n".join(f'"{k}": [\n' + ",\n".join(json.dumps(s, ensure_ascii=False) for s in v) + "\n]"
+                     for k, v in picks.items())
+        + "\n};\n", encoding="utf-8")
     for region, spots in out.items():
         for s in spots:
             print(region, s["name"], [(x["name"], x["m"]) for x in s["meals"][:2] + s["snacks"][:1]])
