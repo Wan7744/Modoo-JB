@@ -44,6 +44,8 @@
 
   const KEY = 'modu-jeonbuk-v1';
 
+  const spotId = (region, name) => window.SPOTS[region].find(p => p.name === name)?.id;
+
   // 테스트용 시작 상태: 군산 완료, 전주는 먹기만 남음, 익산은 처음부터
   const initialState = () => ({
     stamps: {
@@ -51,6 +53,8 @@
       jeonju: { go: true, leave: true },
       iksan: {},
     },
+    // 관광지별 도장 (관광지 id)
+    spots: { gunsan: { [spotId('gunsan', '은파관광지')]: true }, jeonju: { [spotId('jeonju', '한옥마을')]: true } },
     notes: [
       { region: 'gunsan', spot: '은파관광지', text: '은파호수 물빛다리 야경이 정말 예뻤어요.', sample: true },
       { region: 'jeonju', spot: '한옥마을', text: '한옥마을 골목은 아침 일찍 걸어야 제맛!', sample: true },
@@ -59,10 +63,13 @@
 
   let memory = null; // 브라우저 저장소를 쓸 수 없을 때만 사용
 
+  // 이전 버전에서 저장한 값을 지금 형식에 맞춘다.
   // 관광지별 방명록이 생기기 전에 저장된 예시 글에 관광지를 채운다.
   // 직접 쓴 옛 글은 어느 관광지인지 알 수 없으므로 그대로 두고 모든 관광지에서 보여 준다.
   function upgrade(s) {
-    const samples = initialState().notes;
+    const start = initialState();
+    const samples = start.notes;
+    if (!s.spots) s.spots = start.spots;
     for (const n of s.notes) {
       if (n.sample && !n.spot) n.spot = samples.find(x => x.region === n.region)?.spot;
     }
@@ -93,6 +100,7 @@
   }
 
   const has = (s, region, mission) => Boolean(s.stamps[region] && s.stamps[region][mission]);
+  const visited = (s, region, id) => Boolean(s.spots[region] && s.spots[region][id]);
   const count = (s, region) => MISSIONS.filter(m => has(s, region, m.id)).length;
   const isDone = (s, region) => count(s, region) === MISSIONS.length;
   const doneCount = s => OPEN.filter(t => isDone(s, t.id)).length;
@@ -162,21 +170,34 @@
     }
   }
 
-  // 도장을 새로 찍으면 'new', 이미 있으면 'already', 저장하지 못하면 'full'
-  function award(region, mission) {
+  // 도장을 새로 찍으면 'new', 이미 있으면 'already', 저장하지 못하면 'full'.
+  // 관광지 도장은 곳마다 따로 모으고, 한 곳만 찍어도 지역의 가기 도장이 함께 찍힌다.
+  function award(region, mission, spot) {
     const s = load();
-    if (has(s, region, mission)) return 'already';
+    if (has(s, region, mission) && (!spot || visited(s, region, spot.id))) return 'already';
+    const result = has(s, region, mission) ? 'spot' : 'new';
     s.stamps[region] = { ...s.stamps[region], [mission]: true };
-    return save(s) ? 'new' : 'full';
+    if (spot) s.spots[region] = { ...s.spots[region], [spot.id]: true };
+    return save(s) ? result : 'full';
   }
 
-  function announce(result, region, mission) {
+  function announce(result, region, mission, spot) {
     if (result === 'new') celebrate(region, mission);
+    else if (result === 'spot') {
+      const s = load();
+      const all = window.SPOTS[region];
+      popup({
+        art: stampArt(region, mission),
+        title: `${spot.name} 도장을 받았어요`,
+        text: `${byId(region).name} 관광지 ${all.length}곳 중 ${all.filter(p => visited(s, region, p.id)).length}곳에 도장을 찍었어요.`,
+        actions: [{ label: '확인', kind: 'main' }],
+      });
+    }
     else if (result === 'already') {
       popup({
         art: stampArt(region, mission),
         title: '이미 받은 도장이에요',
-        text: `${byId(region).name} ${missionOf(mission).name} 도장은 벌써 찍혀 있어요.`,
+        text: `${spot ? spot.name : byId(region).name} ${missionOf(mission).name} 도장은 벌써 찍혀 있어요.`,
         actions: [{ label: '확인', kind: 'main' }],
       });
     } else {
@@ -184,10 +205,12 @@
     }
   }
 
-  // QR 주소: index.html#stamp-<지역>-<eat|go>
-  function openQr(region, mission) {
+  // QR 주소: index.html#stamp-<지역>-eat, index.html#stamp-<지역>-go-<관광지 id>
+  // 관광지 id가 없는 가기 주소는 지역 도장만 찍는다
+  function openQr(region, mission, id) {
     const tile = byId(region);
-    const valid = tile && (mission === 'eat' || mission === 'go');
+    const spot = id && tile && tile.open ? window.SPOTS[region].find(p => p.id === id) : undefined;
+    const valid = tile && (mission === 'go' || (mission === 'eat' && !id)) && (!id || spot || !tile.open);
     // 주소를 바꿔 두어 새로고침이나 초기화 뒤에 도장이 다시 찍히지 않게 한다
     history.replaceState(null, '', valid && tile.open ? `#${region}` : '#home');
     if (!valid) {
@@ -200,9 +223,9 @@
       popup({ title: `${tile.name}, 아직 준비 중이에요`, text: '지금은 전주, 군산, 익산에서 도장을 받을 수 있어요.', actions: [{ label: '확인', kind: 'main' }] });
       return;
     }
-    const result = award(region, mission);
+    const result = award(region, mission, spot);
     render();
-    announce(result, region, mission);
+    announce(result, region, mission, spot);
   }
 
   /* ---------- 홈 ---------- */
@@ -287,7 +310,8 @@
     <dl><div><dt>주소</dt><dd>${esc(p.addr)}</dd></div>
     <div><dt>시간</dt><dd>${p.hours ? esc(p.hours) : '방문 전 전화로 확인'}</dd></div>
     <div><dt>시설</dt><dd>주차장 ${p.parking ? '있음' : '없음'}, 화장실 ${p.toilet ? '있음' : '없음'}</dd></div></dl>
-    <p class="links"><a href="${mapUrl(p)}" target="_blank" rel="noopener">지도 보기</a><a href="tel:${esc(p.tel)}">전화 ${esc(p.tel)}</a></p></li>`;
+    <p class="links"><a href="${mapUrl(p)}" target="_blank" rel="noopener">지도 보기</a><a href="tel:${esc(p.tel)}">전화 ${esc(p.tel)}</a></p>
+    <div class="demo" data-demo="${p.id}"></div></li>`;
 
   const shopHtml = p => `<li><a href="${mapUrl(p)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b><span class="far">${distance(p.m)}</span><small>${esc(p.type)} · ${esc(p.addr)}</small></a></li>`;
 
@@ -302,10 +326,20 @@
       <p>${esc(n.text)}</p><small>${n.sample ? '예시 글' : day(n.at)}${n.spot ? '' : ' · 관광지 구분 전에 쓴 글'}</small></li>`).join('');
   }
 
-  // 현장에 가지 않고 도장을 시험해 보는 가상 QR
-  const demoQr = mission => `<div class="demo"><img src="assets/demo-qr.svg" width="150" height="150" alt="체험용 가상 QR 코드">
-    <button type="button" class="main" id="scan-${mission}" data-scan="${mission}">스캔하십니까?</button>
-    <small>체험용 가상 QR이에요</small></div>`;
+  // 현장에 가지 않고 도장을 시험해 보는 가상 QR. 찍은 뒤에는 그 자리에 도장이 남는다.
+  function demoQr(s, region, id) {
+    const mission = id === 'eat' ? 'eat' : 'go';
+    const on = id === 'eat' ? has(s, region, 'eat') : visited(s, region, id);
+    if (on) {
+      return `<div class="on"><span class="seal"><b>${missionOf(mission).name}</b><i>${byId(region).name}</i></span></div>
+        <div><button type="button" class="main" disabled>도장 완료</button></div>`;
+    }
+    const qr = qrcode(0, 'M');
+    qr.addData(`MODU-JEONBUK DEMO ${region} ${id}`);
+    qr.make();
+    return `${qr.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: '체험용 가상 QR 코드' })}
+      <div><button type="button" class="main" data-scan="${id}">스캔하십니까?</button><small>체험용 가상 QR이에요</small></div>`;
+  }
 
   const spotNow = region => window.SPOTS[region][$('#near').value];
 
@@ -314,10 +348,9 @@
     const s = load();
     $('#slots').innerHTML = slotsHtml(s, region);
     $('#progress').textContent = progressText(s, region);
-    app.querySelectorAll('[data-scan]').forEach(b => {
-      b.disabled = has(s, region, b.dataset.scan);
-      b.textContent = b.disabled ? `${missionOf(b.dataset.scan).name} 도장 완료` : '스캔하십니까?';
-    });
+    app.querySelectorAll('[data-demo]').forEach(d => { d.innerHTML = demoQr(s, region, d.dataset.demo); });
+    const all = window.SPOTS[region];
+    $('#visited').textContent = `${all.length}곳 중 ${all.filter(p => visited(s, region, p.id)).length}곳 완료`;
     $('#notes').innerHTML = notesHtml(s, region, spotNow(region).name);
   }
 
@@ -330,15 +363,14 @@
         <ul id="slots" class="slots"></ul></div></header>
       <div class="wrap" data-region="${tile.id}">
         <section id="sec-go"><h2>가기: ${tile.name} 관광지 ${spots.length}곳</h2>
-          <p class="lead">관광지에 있는 QR을 찍으면 가기 도장을 받아요.</p>
-          ${demoQr('go')}
+          <p class="lead">관광지마다 QR을 찍어 도장을 모아 보세요. 한 곳만 찍어도 가기 도장을 받아요. <b id="visited"></b></p>
           <ul class="spots">${spots.map(spotHtml).join('')}</ul></section>
         <div id="sec-eat" class="by-spot">
           <div class="pick"><label for="near">관광지 선택</label>
             <select id="near">${spots.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>
           <section><h2>먹기: <span id="shops-spot"></span>에서 가까운 가게</h2>
             <p class="lead">가게에 있는 QR을 찍으면 먹기 도장을 받아요. 거리는 직선거리예요.</p>
-            ${demoQr('eat')}
+            <div class="demo" data-demo="eat"></div>
             <div id="shops" class="cols"></div></section>
           <section id="sec-leave"><h2>남기기: <span id="notes-spot"></span> 방명록</h2>
           <form id="note-form" novalidate>
@@ -365,13 +397,6 @@
       const b = e.target.closest('button');
       if (b) document.getElementById(b.dataset.to).scrollIntoView();
     };
-    app.querySelectorAll('[data-scan]').forEach(b => {
-      b.onclick = () => {
-        const result = award(tile.id, b.dataset.scan);
-        refreshRegion(tile.id);
-        announce(result, tile.id, b.dataset.scan);
-      };
-    });
     setupForm(tile.id);
   }
 
@@ -479,13 +504,25 @@
   function route() {
     const box = $('#popup');
     if (box.open) box.close();
-    const qr = /^#stamp-([a-z]+)-([a-z]+)$/.exec(location.hash);
-    if (qr) openQr(qr[1], qr[2]);
+    const qr = /^#stamp-([a-z]+)-([a-z]+)(?:-([0-9a-f]{8}))?$/.exec(location.hash);
+    if (qr) openQr(qr[1], qr[2], qr[3]);
     else {
       render();
       app.focus({ preventScroll: true });
     }
   }
+
+  // 가상 QR의 스캔 버튼
+  app.addEventListener('click', e => {
+    const b = e.target.closest('[data-scan]');
+    const tile = current();
+    if (!b || !tile) return;
+    const spot = window.SPOTS[tile.id].find(p => p.id === b.dataset.scan);
+    const mission = spot ? 'go' : 'eat';
+    const result = award(tile.id, mission, spot);
+    refreshRegion(tile.id);
+    announce(result, tile.id, mission, spot);
+  });
 
   window.addEventListener('hashchange', route);
   // QR은 보통 새 탭에서 열리므로 먼저 열어 둔 탭도 맞춰 준다

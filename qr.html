@@ -17,7 +17,7 @@
 </style>
 </head>
 <body>
-<header class="top noprint"><div class="wrap"><h1>QR 인쇄</h1><p>운영자용 화면입니다. 가게와 관광지에 붙일 도장 QR 6개를 만듭니다.</p></div></header>
+<header class="top noprint"><div class="wrap"><h1>QR 인쇄</h1><p>운영자용 화면입니다. 가게와 관광지에 붙일 도장 QR을 만듭니다.</p></div></header>
 <main class="wrap">
   <section class="noprint">
     <label for="base">앱 주소 (휴대폰에서 열리는 실제 배포 주소)</label>
@@ -27,11 +27,11 @@
   </section>
   <ul id="codes"></ul>
 </main>
+<script src="assets/data.js"></script>
 <script src="assets/qrcode.js"></script>
 <script>
 {
   const REGIONS = [['jeonju', '전주'], ['gunsan', '군산'], ['iksan', '익산']];
-  const MISSIONS = [['eat', '먹기'], ['go', '가기']];
   const base = document.getElementById('base');
   const codes = document.getElementById('codes');
   const warn = document.getElementById('warn');
@@ -43,8 +43,8 @@
     if (url.protocol === 'file:' || /^(localhost|127\.)/.test(url.hostname)) {
       warn.textContent = '지금 주소는 이 컴퓨터에서만 열려요. 휴대폰으로 찍으려면 배포한 주소로 바꿔 주세요.';
     }
-    for (const [region, name] of REGIONS) for (const [mission, label] of MISSIONS) {
-      url.hash = `stamp-${region}-${mission}`;
+    for (const [region, name] of REGIONS) for (const [code, label] of [['eat', '먹기'], ...SPOTS[region].map(p => [`go-${p.id}`, `가기: ${p.name}`])]) {
+      url.hash = `stamp-${region}-${code}`;
       const qr = qrcode(0, 'M');
       qr.addData(url.href);
       qr.make();

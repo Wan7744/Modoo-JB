@@ -9,12 +9,14 @@ AI 기반 둘레길 관광 및 지역 상권 활성화 플랫폼
 | 파일 | 역할 |
 | --- | --- |
 | `index.html`, `assets/app.js`, `assets/style.css` | 앱 본체 |
-| `qr.html` | 도장 QR 6개를 만들고 인쇄하는 운영자용 화면 |
+| `qr.html` | 지역별 먹기 QR과 관광지별 가기 QR을 만들고 인쇄하는 운영자용 화면 |
 | `tools/build_data.py` | `data/`의 CSV를 `assets/data.js`로 변환 |
 
-- 도장 주소: `index.html#stamp-<jeonju|gunsan|iksan>-<eat|go>` (예: `index.html#stamp-jeonju-eat`)
+- 먹기 도장 주소: `index.html#stamp-<jeonju|gunsan|iksan>-eat`
+- 관광지 도장 주소: `index.html#stamp-<지역>-go-<관광지 id>`. id는 관광지명으로 만들어지므로 이름을 바꾸면 QR도 다시 인쇄해야 합니다.
+- 관광지 도장은 곳마다 따로 모으고, 한 곳만 찍어도 그 지역의 가기 도장이 찍힙니다.
 - 방명록은 관광지별로 나뉘고, 한 지역의 어느 관광지에든 글을 쓰면 그 지역의 남기기 도장이 찍힙니다.
-- 지역 화면의 가상 QR(`assets/demo-qr.svg`)과 '스캔하십니까?' 버튼은 체험용입니다. 실제 운영 때는 `app.js`의 `demoQr`를 빼세요.
+- 지역 화면의 가상 QR과 '스캔하십니까?' 버튼은 체험용입니다. 실제 운영 때는 `app.js`의 `demoQr`를 빼세요.
 - CSV를 바꾼 뒤에는 `python3 tools/build_data.py`를 실행하세요.
 - 시작 상태는 `assets/app.js`의 `initialState`에 있습니다.
 - 도장과 방명록은 접속한 브라우저의 localStorage에만 저장됩니다.

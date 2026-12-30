@@ -5,6 +5,7 @@
 import csv
 import json
 import math
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,6 +70,8 @@ def main():
              for s in shops if s["region"] == region),
             key=lambda s: s["m"])
         out[region].append({
+            # QR 주소에 쓰는 번호. 이름으로 만들어 CSV 순서가 바뀌어도 그대로다
+            "id": f"{zlib.crc32(r['관광지명'].encode()):08x}",
             "name": r["관광지명"],
             "addr": r["도로명 주소"].replace("전북특별자치도 ", ""),
             "lat": lat, "lng": lng,
