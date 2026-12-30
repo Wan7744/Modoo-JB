@@ -154,7 +154,7 @@
     } else if (allDone(s)) {
       popup({
         art: stampArt(region, mission),
-        title: '세 지역을 모두 정복했어요',
+        title: '세 지역을 모두 여행했어요',
         text: '스탬프판을 모두 채웠어요.',
         actions: [
           { label: '닫기' },
@@ -164,8 +164,8 @@
     } else {
       popup({
         art: stampArt(region, mission),
-        title: `${name} 정복 완료`,
-        text: `이제 ${OPEN.length - doneCount(s)}개 지역 남았어요.`,
+        title: `${name} 여행 완료`,
+        text: `이제 ${OPEN.length - doneCount(s)}개 지역이 남았어요.`,
         actions: [
           { label: '닫기' },
           { label: '지도 보기', kind: 'main', run: () => goTo('#home') },
@@ -246,7 +246,7 @@
           <div data-region="iksan">${missionStamp('iksan', 'leave', { tilt: 8 })}</div>
           <div data-region="jeonju">${missionStamp('jeonju', 'go', { tilt: -5 })}</div></div>
         <a class="pill dark" href="#home">도장 찍으러 가기</a></div>
-      <div class="band"><div class="wrap"><h2>먹고, 가고, 남기면<br>한 지역 정복</h2>
+      <div class="band"><div class="wrap"><h2>먹고, 가고, 남기면<br>한 지역 여행 완료</h2>
         <p>전주, 군산, 익산을 돌며 스탬프판을 채워 보세요.</p></div></div></div>`;
   }
 
@@ -260,7 +260,7 @@
     const n = count(s, t.id);
     const done = n === MISSIONS.length;
     return `<li ${pos}><a class="tile ${done ? 'done' : 'open'}" data-region="${t.id}" href="#${t.id}">
-      <b>${n}/3</b><span>${t.name}</span><span class="sr">${done ? '정복 완료' : '도장을 모으는 중'}</span></a></li>`;
+      <b>${n}/3</b><span>${t.name}</span><span class="sr">${done ? '여행 완료' : '도장을 모으는 중'}</span></a></li>`;
   }
 
   function areaHtml(s, t) {
@@ -273,7 +273,7 @@
     const left = OPEN.length - doneCount(s);
     // 테두리가 가려지지 않게 열린 지역을 나중에 그린다
     const areas = [...TILES].sort((a, b) => Boolean(a.open) - Boolean(b.open));
-    app.innerHTML = `${topHtml('home', left ? `정복할 지역이 ${left}개 남았어요` : '세 지역을 모두 정복했어요')}
+    app.innerHTML = `${topHtml('home', left ? `아직 둘러볼 지역이 ${left}곳 남았어요` : '세 지역을 모두 여행했어요')}
       <section class="sea" aria-label="전북 14개 시군 지도"><div class="land">
         <svg viewBox="-3 -3 ${M.w + 6} ${M.h + 6}" aria-hidden="true">${areas.map(t => areaHtml(s, t)).join('')}</svg>
         <ul class="map">${TILES.map(t => tileHtml(s, t)).join('')}</ul></div>
@@ -297,14 +297,14 @@
       return `<li class="${i < 2 ? (row % 2 ? 'to-left' : 'to-right') : 'to-down'}" style="grid-area:${row + 2}/${col}" data-region="${t.id}">
         <a href="#${t.id}" aria-label="${t.name} ${m.name} ${on ? '도장 받음' : '아직 비어 있음'}">${missionStamp(t.id, m.id, { on, tilt: i * 7 - 8 })}</a></li>`;
     }).join('')).join('');
-    app.innerHTML = `${topHtml('stamps', '한 지역에서 먹기, 가기, 남기기를 모으면 정복')}
+    app.innerHTML = `${topHtml('stamps', '한 지역에서 먹기, 가기, 남기기를 모으면 여행 완료')}
       <div class="wrap board-page">
         <section><div class="score"><strong>${got} / ${all}</strong><b>${won ? '모두 채웠어요!' : `${all - got}개 남았어요`}</b></div>
         <ol class="board"><li class="end to-down" style="grid-area:1/1">${BUS}<b>출발</b></li>${board}
           <li class="end" style="grid-area:5/3">${FLAG}<b>도착</b></li>
           <li class="finish ${won ? 'won' : ''}" style="grid-area:5/1/6/3">${won
-            ? '<strong>스탬프판 완성!</strong><span>세 지역을 모두 정복했어요</span>'
-            : `<strong>${doneCount(s)}/${OPEN.length} 지역 정복</strong><span>모두 채우면 도착</span>`}</li></ol></section>
+            ? '<strong>스탬프판 완성!</strong><span>세 지역을 모두 여행했어요</span>'
+            : `<strong>${doneCount(s)}/${OPEN.length} 지역 여행</strong><span>모두 채우면 도착</span>`}</li></ol></section>
         <section><div class="score"><strong>${spots.filter(p => visited(s, p.region, p.id)).length} / ${spots.length}</strong><b>관광지 도장</b></div>
         <ul class="collect">${spots.map((p, i) => {
           const on = visited(s, p.region, p.id);
@@ -406,8 +406,8 @@
 
   function progressText(s, region) {
     const left = MISSIONS.filter(m => !has(s, region, m.id));
-    if (!left.length) return '정복 완료! 도장 3개를 모두 모았어요.';
-    if (left.length === 1) return `${left[0].name}만 하면 정복 완료예요.`;
+    if (!left.length) return '여행 완료! 도장 3개를 모두 모았어요.';
+    if (left.length === 1) return `${left[0].name}만 하면 여행 완료예요.`;
     return `도장 ${3 - left.length}/3`;
   }
 
