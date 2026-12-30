@@ -10,6 +10,9 @@ AI 기반 둘레길 관광 및 지역 상권 활성화 플랫폼
 | --- | --- |
 | `index.html`, `assets/app.js`, `assets/style.css` | 앱 본체 |
 | `qr.html` | 지역별 먹기 QR과 관광지별 가기 QR을 만들고 인쇄하는 운영자용 화면 |
+| `assets/art.js` | 도장, 관광지 그림, 아이콘 (SVG) |
+| `design/` | 디자인 참고 시안 |
+| `tools/build_map.py` | 통계청 2018 시군구 경계에서 `assets/map.js` 생성 |
 | `tools/build_data.py` | `data/`의 CSV를 변환 (`assets/data.js`, `assets/shops.js`) |
 
 - 먹기 도장 주소: `index.html#stamp-<jeonju|gunsan|iksan>-eat`
@@ -21,3 +24,4 @@ AI 기반 둘레길 관광 및 지역 상권 활성화 플랫폼
 - CSV를 바꾼 뒤에는 `python3 tools/build_data.py`를 실행하세요.
 - 시작 상태는 `assets/app.js`의 `initialState`에 있습니다.
 - 도장과 방명록은 접속한 브라우저의 localStorage에만 저장됩니다.
+- 첫 화면은 `index.html`, 지도는 `#home`, 스탬프판과 쿠폰과 초기화 버튼은 `#stamps`에 있습니다.

@@ -3,22 +3,21 @@
 
   /* ---------- 기본 정보 ---------- */
 
-  // col/row: 실제 위치를 본뜬 4x4 타일 지도에서의 자리
   const TILES = [
-    { id: 'gunsan', name: '군산', col: 1, row: 1, open: true },
-    { id: 'iksan', name: '익산', col: 2, row: 1, open: true },
-    { id: 'wanju', name: '완주', col: 3, row: 1 },
-    { id: 'muju', name: '무주', col: 4, row: 1 },
-    { id: 'gimje', name: '김제', col: 1, row: 2 },
-    { id: 'jeonju', name: '전주', col: 2, row: 2, open: true },
-    { id: 'jinan', name: '진안', col: 3, row: 2 },
-    { id: 'jangsu', name: '장수', col: 4, row: 2 },
-    { id: 'buan', name: '부안', col: 1, row: 3 },
-    { id: 'jeongeup', name: '정읍', col: 2, row: 3 },
-    { id: 'imsil', name: '임실', col: 3, row: 3 },
-    { id: 'namwon', name: '남원', col: 4, row: 3 },
-    { id: 'gochang', name: '고창', col: 1, row: 4 },
-    { id: 'sunchang', name: '순창', col: 3, row: 4 },
+    { id: 'gunsan', name: '군산', open: true },
+    { id: 'jeonju', name: '전주', open: true },
+    { id: 'iksan', name: '익산', open: true },
+    { id: 'wanju', name: '완주' },
+    { id: 'muju', name: '무주' },
+    { id: 'gimje', name: '김제' },
+    { id: 'jinan', name: '진안' },
+    { id: 'jangsu', name: '장수' },
+    { id: 'buan', name: '부안' },
+    { id: 'jeongeup', name: '정읍' },
+    { id: 'imsil', name: '임실' },
+    { id: 'namwon', name: '남원' },
+    { id: 'gochang', name: '고창' },
+    { id: 'sunchang', name: '순창' },
   ];
   const OPEN = TILES.filter(t => t.open);
   const byId = id => TILES.find(t => t.id === id);
@@ -32,13 +31,8 @@
 
   const MAX_TEXT = 60;
 
-  // 지역 그림: 전주 기와지붕, 군산 등대, 익산 석탑
-  const ART = {
-    jeonju: '<path d="M4 38Q22 34 32 16h36q10 18 28 22l-3 8H7z"/><path d="M29 11h42v6H29zM16 50h68v5H16zM20 58h8v30h-8zM46 58h8v30h-8zM72 58h8v30h-8zM10 90h80v6H10z"/>',
-    gunsan: '<path d="M43 8h14l3 8H40zM41 19h18v11H41zM37 33h26v5H37zM40 41h20l2 12H38zM37 57h26l2 12H35zM34 73h32l2 11H32z"/><path d="M4 90q11-8 23 0t23 0 23 0 23 0v7H4z"/>',
-    iksan: '<path d="M47 3h6v9h-6zM32 14h36l5 7H27zM36 24h28v8H36zM25 34h50l6 7H19zM30 44h40v10H30zM16 56h68l7 8H9zM22 67h16v18H22zM62 67h16v18H62zM44 67h12v18H44zM8 88h84v8H8z"/>',
-  };
-  const art = id => `<svg class="art" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">${ART[id]}</svg>`;
+  const { stamp, scene, BUS, FLAG } = window.Art;
+  const M = window.MAP;
 
   /* ---------- 저장 ---------- */
 
@@ -131,8 +125,13 @@
     if (!box.open) box.showModal();
   }
 
-  const stampArt = (region, mission) =>
-    `<div class="slot on fresh" data-region="${region}"><span class="seal"><b>${missionOf(mission).name}</b><i>${byId(region).name}</i></span></div>`;
+  // 도장에 새길 짧은 이름
+  const shortName = p => p.name.replace(/\s*관광지$/, '');
+  const missionStamp = (region, mission, more) =>
+    stamp({ icon: mission, name: missionOf(mission).name, sub: byId(region).name, ...more });
+  const stampArt = (region, mission, spot) => `<div class="fresh" data-region="${region}">${spot
+    ? stamp({ icon: 'go', name: esc(shortName(spot)), sub: byId(region).name, rays: true })
+    : missionStamp(region, mission, { rays: true })}</div>`;
 
   /* ---------- 도장 ---------- */
 
@@ -154,7 +153,7 @@
         text: '2만원 쿠폰이 열렸어요.',
         actions: [
           { label: '닫기' },
-          { label: '쿠폰 보기', kind: 'main', run: () => goHome('#coupon') },
+          { label: '쿠폰 보기', kind: 'main', run: () => goTo('#stamps') },
         ],
       });
     } else {
@@ -164,7 +163,7 @@
         text: `쿠폰까지 ${OPEN.length - doneCount(s)}개 지역 남았어요.`,
         actions: [
           { label: '닫기' },
-          { label: '지도 보기', kind: 'main', run: () => goHome() },
+          { label: '지도 보기', kind: 'main', run: () => goTo('#home') },
         ],
       });
     }
@@ -187,7 +186,7 @@
       const s = load();
       const all = window.SPOTS[region];
       popup({
-        art: stampArt(region, mission),
+        art: stampArt(region, mission, spot),
         title: `${spot.name} 도장을 받았어요`,
         text: `${byId(region).name} 관광지 ${all.length}곳 중 ${all.filter(p => visited(s, region, p.id)).length}곳에 도장을 찍었어요.`,
         actions: [{ label: '확인', kind: 'main' }],
@@ -195,7 +194,7 @@
     }
     else if (result === 'already') {
       popup({
-        art: stampArt(region, mission),
+        art: stampArt(region, mission, spot),
         title: '이미 받은 도장이에요',
         text: `${spot ? spot.name : byId(region).name} ${missionOf(mission).name} 도장은 벌써 찍혀 있어요.`,
         actions: [{ label: '확인', kind: 'main' }],
@@ -230,39 +229,90 @@
 
   /* ---------- 홈 ---------- */
 
+  // 첫 화면: 앱 주소로 바로 들어왔을 때만 나온다
+  function renderIntro() {
+    app.innerHTML = `<div class="intro">
+      <div class="wrap hero"><div>
+        <h1>모두의<br>전북</h1>
+        <p>전북의 가게와 관광지를 다니며 도장을 모으고, 그곳에 한 줄을 남겨 보세요.</p></div>
+        <div class="fan">
+          <div data-region="jeonju">${missionStamp('jeonju', 'eat', { tilt: -9 })}</div>
+          <div data-region="gunsan">${missionStamp('gunsan', 'go', { tilt: 7 })}</div>
+          <div data-region="iksan">${missionStamp('iksan', 'leave', { tilt: 8 })}</div>
+          <div data-region="jeonju">${missionStamp('jeonju', 'go', { tilt: -5 })}</div></div>
+        <a class="pill dark" href="#home">도장 찍으러 가기</a></div>
+      <div class="band"><div class="wrap"><h2>먹고, 가고, 남기면<br>한 지역 정복</h2>
+        <p>전주, 군산, 익산을 모두 정복하면 2만원 쿠폰을 드려요.</p></div></div></div>`;
+  }
+
+  const topHtml = (tab, sub) => `<header class="top"><div class="wrap"><h1>모두의 전북</h1><p>${sub}</p>
+    <nav class="tabs" aria-label="화면 선택"><a href="#home" ${tab === 'home' ? 'aria-current="page"' : ''}>지도</a><a href="#stamps" ${tab === 'stamps' ? 'aria-current="page"' : ''}>내 도장</a></nav></div></header>`;
+
   function tileHtml(s, t) {
-    const pos = `style="grid-column:${t.col};grid-row:${t.row}"`;
-    if (!t.open) return `<li ${pos}><div class="tile closed"><b>${t.name}</b><small>준비 중</small></div></li>`;
+    const [x, y] = M.shapes[t.id].at;
+    const pos = `style="left:${(x / M.w * 100).toFixed(1)}%;top:${(y / M.h * 100).toFixed(1)}%"`;
+    if (!t.open) return `<li ${pos}><span class="tile closed">${t.name}<span class="sr"> 준비 중</span></span></li>`;
     const n = count(s, t.id);
     const done = n === MISSIONS.length;
     return `<li ${pos}><a class="tile ${done ? 'done' : 'open'}" data-region="${t.id}" href="#${t.id}">
-      ${art(t.id)}<b>${t.name}</b><small>${done ? '정복 완료' : `도장 ${n}/3`}</small></a></li>`;
+      <b>${n}/3</b><span>${t.name}</span><span class="sr">${done ? '정복 완료' : '도장을 모으는 중'}</span></a></li>`;
   }
 
-  function couponHtml(s) {
-    if (couponOpen(s)) {
-      return `<div class="coupon won"><p>세 지역 정복 기념</p><strong>20,000원</strong><p>모두의 전북 쿠폰</p></div>`;
-    }
-    const rows = OPEN.map(t => {
-      const left = MISSIONS.filter(m => !has(s, t.id, m.id));
-      const say = !left.length ? '완료' : left.length === 3 ? '아직 시작 전' : `${left.map(m => m.name).join(', ')} 남음`;
-      return `<li data-region="${t.id}"><a href="#${t.id}"><b>${t.name}</b><span class="dots" aria-hidden="true">${MISSIONS.map(m => `<i class="${has(s, t.id, m.id) ? 'on' : ''}"></i>`).join('')}</span><span>${say}</span></a></li>`;
-    }).join('');
-    return `<div class="coupon"><p>전주, 군산, 익산을 모두 완료하면</p><strong>2만원 쿠폰</strong><p>${doneCount(s)}/${OPEN.length} 지역 완료</p></div>
-      <ul class="todo">${rows}</ul>`;
+  function areaHtml(s, t) {
+    const kind = !t.open ? 'soon' : isDone(s, t.id) ? 'won' : 'now';
+    return `<path class="area ${kind}" ${t.open ? `data-region="${t.id}"` : ''} d="${M.shapes[t.id].d}"/>`;
   }
 
   function renderHome() {
     const s = load();
-    app.innerHTML = `
-      <header class="top"><div class="wrap"><h1>모두의 전북</h1><p>먹고, 가고, 남기면 한 지역 정복!</p></div></header>
-      <div class="wrap home">
-        <section aria-labelledby="map-title"><h2 id="map-title">전북 14개 시군</h2>
-          <ul class="map">${TILES.map(t => tileHtml(s, t)).join('')}</ul></section>
-        <section id="coupon" aria-labelledby="coupon-title"><h2 id="coupon-title">${couponOpen(s) ? '받은 쿠폰' : '쿠폰까지'}</h2>${couponHtml(s)}</section>
-      </div>
-      <footer class="wrap"><p>도장과 방명록은 이 브라우저에만 저장돼요.</p><button type="button" id="reset">초기화</button></footer>`;
+    const left = OPEN.length - doneCount(s);
+    // 테두리가 가려지지 않게 열린 지역을 나중에 그린다
+    const areas = [...TILES].sort((a, b) => Boolean(a.open) - Boolean(b.open));
+    app.innerHTML = `${topHtml('home', left ? `${left}개 지역을 더 정복하면 2만원 쿠폰` : '세 지역을 모두 정복했어요')}
+      <section class="sea" aria-label="전북 14개 시군 지도"><div class="land">
+        <svg viewBox="-3 -3 ${M.w + 6} ${M.h + 6}" aria-hidden="true">${areas.map(t => areaHtml(s, t)).join('')}</svg>
+        <ul class="map">${TILES.map(t => tileHtml(s, t)).join('')}</ul></div>
+        <p class="note">숫자는 모은 도장 수, 회색은 준비 중인 지역이에요. 경계: 통계청 2018</p></section>`;
+    $('.land svg').onclick = e => {
+      const area = e.target.closest('[data-region]');
+      if (area) location.hash = area.dataset.region;
+    };
+  }
+
+  function renderStamps() {
+    const s = load();
+    const got = OPEN.reduce((n, t) => n + count(s, t.id), 0);
+    const all = OPEN.length * MISSIONS.length;
+    const won = couponOpen(s);
+    const spots = OPEN.flatMap(t => window.SPOTS[t.id].map(p => ({ ...p, region: t.id })));
+    // 길이 이어지도록 가운데 줄은 오른쪽에서 왼쪽으로 놓는다
+    const board = OPEN.map((t, row) => MISSIONS.map((m, i) => {
+      const on = has(s, t.id, m.id);
+      const col = row % 2 ? 3 - i : i + 1;
+      return `<li class="${i < 2 ? (row % 2 ? 'to-left' : 'to-right') : 'to-down'}" style="grid-area:${row + 2}/${col}" data-region="${t.id}">
+        <a href="#${t.id}" aria-label="${t.name} ${m.name} ${on ? '도장 받음' : '아직 비어 있음'}">${missionStamp(t.id, m.id, { on, tilt: i * 7 - 8 })}</a></li>`;
+    }).join('')).join('');
+    app.innerHTML = `${topHtml('stamps', '한 지역에서 먹기, 가기, 남기기를 모으면 정복')}
+      <div class="wrap board-page">
+        <section><div class="score"><strong>${got} / ${all}</strong><b>${won ? '모두 채웠어요!' : `${all - got}개 남았어요`}</b></div>
+        <ol class="board"><li class="end to-down" style="grid-area:1/1">${BUS}<b>출발</b></li>${board}
+          <li class="end" style="grid-area:5/3">${FLAG}<b>도착</b></li>
+          <li id="coupon" class="coupon ${won ? 'won' : ''}" style="grid-area:5/1/6/3">${won
+            ? '<strong>20,000원 쿠폰</strong><span>세 지역 정복 기념</span>'
+            : `<strong>2만원 쿠폰</strong><span>${doneCount(s)}/${OPEN.length} 지역 완료</span>`}</li></ol></section>
+        <section><div class="score"><strong>${spots.filter(p => visited(s, p.region, p.id)).length} / ${spots.length}</strong><b>관광지 도장</b></div>
+        <ul class="collect">${spots.map((p, i) => {
+          const on = visited(s, p.region, p.id);
+          return `<li data-region="${p.region}"><a href="#${p.region}" data-spot="${p.id}" aria-label="${esc(p.name)} ${on ? '도장 받음' : '아직 비어 있음'}">${stamp({ icon: 'go', name: esc(shortName(p)), sub: byId(p.region).name, on, tilt: (i % 3) * 7 - 8 })}</a></li>`;
+        }).join('')}</ul></section>
+        <footer><p>도장과 방명록은 이 브라우저에만 저장돼요.</p><button type="button" id="reset">초기화</button></footer></div>`;
     $('#reset').onclick = askReset;
+    $('.collect').onclick = e => {
+      const a = e.target.closest('[data-spot]');
+      if (!a) return;
+      e.preventDefault();
+      openSpot(a.hash.slice(1), a.dataset.spot);
+    };
   }
 
   function askReset() {
@@ -282,20 +332,66 @@
     });
   }
 
-  function goHome(target) {
-    history.pushState(null, '', '#home');
+  function goTo(hash) {
+    history.pushState(null, '', hash);
     render();
-    if (target) $(target).scrollIntoView();
+  }
+
+  // 지역 화면을 열고 그 관광지 카드로 이동한다
+  function openSpot(region, id) {
+    if (!current() || current().id !== region) goTo(`#${region}`);
+    chooseSpot(region, id);
+    document.getElementById(`spot-${id}`).scrollIntoView();
   }
 
   /* ---------- 지역 ---------- */
 
+  /* 관광지 지도 */
+
+  let zoom = null; // 묶음을 눌러 확대했을 때 보여 줄 관광지 id들
+
+  const chooseSpot = (region, id) => {
+    $('#near').value = window.SPOTS[region].findIndex(p => p.id === id);
+    $('#near').onchange();
+  };
+
+  function drawMap(s, region) {
+    const box = $('#spot-map');
+    const W = box.clientWidth, H = box.clientHeight;
+    const spots = window.SPOTS[region].map(p => ({ p, x: (p.lng - M.x0) * M.kx, y: (M.y1 - p.lat) * M.ky }));
+    const shown = zoom ? spots.filter(o => zoom.includes(o.p.id)) : spots;
+    const xs = shown.map(o => o.x), ys = shown.map(o => o.y);
+    const mid = v => (Math.min(...v) + Math.max(...v)) / 2, span = v => Math.max(...v) - Math.min(...v);
+    // 핀과 이름표가 잘리지 않을 만큼 여백을 둔다
+    const k = Math.min((Math.min(W, 760) - 150) / Math.max(span(xs), 1), (H - 210) / Math.max(span(ys), 1));
+    const tx = W / 2 - mid(xs) * k, ty = H / 2 + 18 - mid(ys) * k;
+
+    // 겹치는 관광지는 하나로 묶는다
+    const groups = [];
+    for (const o of spots) {
+      const at = { x: o.x * k + tx, y: o.y * k + ty };
+      const near = groups.find(g => Math.hypot(g.x - at.x, g.y - at.y) < 74);
+      if (near) near.list.push(o.p);
+      else if (at.x > 0 && at.x < W && at.y > 0 && at.y < H) groups.push({ ...at, list: [o.p] });
+    }
+    const pins = groups.map(g => {
+      const pos = `style="left:${g.x.toFixed(1)}px;top:${g.y.toFixed(1)}px"`;
+      const p = g.list[0];
+      if (g.list.length > 1) {
+        return `<li ${pos}><button type="button" class="bunch" data-bunch="${g.list.map(x => x.id).join(' ')}"><b>${g.list.length}</b><span>${esc(shortName(p))} 외 ${g.list.length - 1}곳</span></button></li>`;
+      }
+      const n = s.notes.filter(x => x.region === region && x.spot === p.name).length;
+      return `<li ${pos}><button type="button" class="pin ${visited(s, region, p.id) ? 'got' : ''}" data-pin="${p.id}"><i>${scene(p.name)}</i>${n ? `<b>${n}<span class="sr">개의 글</span></b>` : ''}<span>${esc(shortName(p))}</span></button></li>`;
+    }).join('');
+    box.innerHTML = `<svg aria-hidden="true"><g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${k.toFixed(3)})">${TILES.map(t => `<path class="${t.id === region ? 'mine' : 'other'}" d="${M.shapes[t.id].d}"/>`).join('')}</g></svg>
+      <ul>${pins}</ul>${zoom ? `<button type="button" class="pill back" data-all>${byId(region).name} 전체</button>` : '<a class="pill back" href="#home">전북 전체</a>'}`;
+  }
+
   function slotsHtml(s, region) {
-    return MISSIONS.map(m => {
+    return MISSIONS.map((m, i) => {
       const on = has(s, region, m.id);
-      return `<li><button type="button" class="slot ${on ? 'on' : ''}" data-region="${region}" data-to="sec-${m.id}">
-        <span class="seal"><b>${m.name}</b>${on ? `<i>${byId(region).name}</i>` : ''}</span>
-        <span class="how">${on ? '완료' : m.how}</span></button></li>`;
+      return `<li><button type="button" class="slot ${on ? 'on' : ''}" data-to="sec-${m.id}">
+        ${missionStamp(region, m.id, { on, tilt: i * 7 - 9 })}<span class="how">${on ? '완료' : m.how}</span></button></li>`;
     }).join('');
   }
 
@@ -306,7 +402,7 @@
     return `도장 ${3 - left.length}/3`;
   }
 
-  const spotHtml = p => `<li id="spot-${p.id}"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p>
+  const spotHtml = p => `<li id="spot-${p.id}" class="card"><div class="head">${scene(p.name)}<div><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p></div></div>
     <dl><div><dt>주소</dt><dd>${esc(p.addr)}</dd></div>
     <div><dt>시간</dt><dd>${p.hours ? esc(p.hours) : '방문 전 전화로 확인'}</dd></div>
     <div><dt>시설</dt><dd>주차장 ${p.parking ? '있음' : '없음'}, 화장실 ${p.toilet ? '있음' : '없음'}</dd></div></dl>
@@ -315,15 +411,15 @@
 
   const shopHtml = p => `<li><a href="${mapUrl(p)}" target="_blank" rel="noopener"><b>${esc(p.name)}</b><span class="far">${distance(p.m)}</span><small>${esc(p.type)} · ${esc(p.addr)}</small></a></li>`;
 
-  const shopsHtml = p => `<div><h3>식사</h3><ul class="shops">${p.meals.map(shopHtml).join('')}</ul></div>
-    <div><h3>카페와 간식</h3><ul class="shops">${p.snacks.map(shopHtml).join('')}</ul></div>`;
+  const shopsHtml = p => `<div class="card"><h3>식사</h3><ul class="shops">${p.meals.map(shopHtml).join('')}</ul></div>
+    <div class="card"><h3>카페와 간식</h3><ul class="shops">${p.snacks.map(shopHtml).join('')}</ul></div>`;
 
   function notesHtml(s, region, spot) {
     const list = s.notes.filter(n => n.region === region && (!n.spot || n.spot === spot));
     if (!list.length) return '<li class="none">아직 이 관광지에 남긴 글이 없어요. 첫 줄을 남겨 보세요.</li>';
     // 사진은 앱이 직접 만든 JPEG data URL만 보여 준다
-    return list.map(n => `<li>${/^data:image\/jpeg;base64,/.test(n.photo || '') ? `<img src="${esc(n.photo)}" alt="방명록에 함께 올린 사진">` : ''}
-      <p>${esc(n.text)}</p><small>${n.sample ? '예시 글' : day(n.at)}${n.spot ? '' : ' · 관광지 구분 전에 쓴 글'}</small></li>`).join('');
+    return list.map(n => `<li class="card ${n.sample ? '' : 'mine'}">${/^data:image\/jpeg;base64,/.test(n.photo || '') ? `<img src="${esc(n.photo)}" alt="방명록에 함께 올린 사진">` : scene(spot)}
+      <div><p>${esc(n.text)}</p><small>${n.spot ? esc(shortName({ name: n.spot })) : '관광지 구분 전에 쓴 글'} · ${n.sample ? '예시 글' : `${day(n.at)} · 내가 쓴 글`}</small></div></li>`).join('');
   }
 
   // 현장에 가지 않고 도장을 시험해 보는 가상 QR. 찍은 뒤에는 그 자리에 도장이 남는다.
@@ -331,8 +427,9 @@
     const mission = id === 'eat' ? 'eat' : 'go';
     const on = id === 'eat' ? has(s, region, 'eat') : visited(s, region, id);
     if (on) {
-      return `<div class="on"><span class="seal"><b>${missionOf(mission).name}</b><i>${byId(region).name}</i></span></div>
-        <div><button type="button" class="main" disabled>도장 완료</button></div>`;
+      const spot = window.SPOTS[region].find(p => p.id === id);
+      return `${spot ? stamp({ icon: 'go', name: esc(shortName(spot)), sub: byId(region).name }) : missionStamp(region, mission)}
+        <div class="on"><button type="button" class="main" disabled>도장 완료</button></div>`;
     }
     const qr = qrcode(0, 'M');
     qr.addData(`MODU-JEONBUK DEMO ${region} ${id}`);
@@ -346,6 +443,7 @@
   // 입력 중인 방명록은 건드리지 않고 도장과 글 목록만 새로 그린다
   function refreshRegion(region) {
     const s = load();
+    drawMap(s, region);
     $('#slots').innerHTML = slotsHtml(s, region);
     $('#progress').textContent = progressText(s, region);
     app.querySelectorAll('[data-demo]').forEach(d => { d.innerHTML = demoQr(s, region, d.dataset.demo); });
@@ -357,11 +455,10 @@
   function renderRegion(tile) {
     const spots = window.SPOTS[tile.id];
     app.innerHTML = `
-      <header class="region" data-region="${tile.id}"><div class="wrap">
-        <a class="back" href="#home">전북 지도</a>
-        <h1>${tile.name}</h1><p id="progress"></p>${art(tile.id)}
-        <ul id="slots" class="slots"></ul></div></header>
-      <div class="wrap" data-region="${tile.id}">
+      <header class="top"><div class="wrap"><h1>${tile.name}, 다녀간 사람들</h1><p id="progress"></p></div></header>
+      <div id="spot-map" class="spot-map" data-region="${tile.id}"></div>
+      <div class="sheet" data-region="${tile.id}"><div class="wrap">
+        <ul id="slots" class="slots card"></ul>
         <section id="sec-go"><h2>가기: ${tile.name} 관광지 ${spots.length}곳</h2>
           <p class="lead">관광지마다 QR을 찍어 도장을 모아 보세요. 한 곳만 찍어도 가기 도장을 받아요. <b id="visited"></b></p>
           <ul class="spots">${spots.map(spotHtml).join('')}</ul></section>
@@ -373,8 +470,8 @@
             <div class="demo" data-demo="eat"></div>
             <div id="shops" class="cols"></div></section>
           <section id="sec-leave"><h2>남기기: <span id="notes-spot"></span> 방명록</h2>
-          <form id="note-form" novalidate>
-            <label for="note-text">한 줄 남기기 <em>필수</em></label>
+          <form id="note-form" class="card" novalidate>
+            <label for="note-text">다음 사람에게 어떤 말을 해주고 싶나요? <em>필수</em></label>
             <input id="note-text" maxlength="${MAX_TEXT}" autocomplete="off" placeholder="이곳에서 좋았던 순간을 적어 주세요" aria-describedby="note-error">
             <span class="picked"><label class="file" for="note-photo">사진 고르기 (선택)</label><input id="note-photo" type="file" accept="image/*">
             <span id="preview" hidden><img alt="고른 사진 미리보기"><button type="button" id="photo-off">사진 빼기</button></span></span>
@@ -383,7 +480,16 @@
           </form>
           <ul id="notes" class="notes"></ul></section>
         </div>
-      </div>`;
+      </div></div>`;
+    zoom = null;
+    $('#spot-map').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.pin) return openSpot(tile.id, b.dataset.pin);
+      zoom = b.dataset.bunch ? b.dataset.bunch.split(' ') : null;
+      drawMap(load(), tile.id);
+      $('#spot-map .back').focus({ preventScroll: true });
+    };
 
     const drawSpot = () => {
       const spot = spotNow(tile.id);
@@ -506,16 +612,17 @@
   }
 
   const chips = list => `<p class="chips">${list.join('')}</p>`;
-  const sightHtml = p => `<li><a href="#${p.region}" data-spot="${p.id}"><b>${esc(p.name)}</b><span class="far">${p.m === undefined ? byId(p.region).name : distance(p.m)}</span><small>${esc(p.desc)}</small></a></li>`;
+  const sightHtml = p => `<li class="sight"><a href="#${p.region}" data-spot="${p.id}">${scene(p.name)}<b>${esc(p.name)}</b><span class="far">${p.m === undefined ? byId(p.region).name : distance(p.m)}</span><small>${esc(p.desc)}</small></a></li>`;
   const pickHtml = p => shopHtml(p).replace('<small>', `<small>${esc(p.from)} 기준 · `);
 
   function showResult(r, question) {
     lastWant = r.want;
     const { shops = [], sights = [], choose = [] } = r;
-    showAnswer(`<small>${r.ai ? 'AI 추천' : '키워드 추천'} · ${esc(question)}</small><h2>${esc(r.text)}</h2>
-      ${shops.length ? `<ul class="shops">${shops.map(pickHtml).join('')}</ul><small>업종과 직선거리로 고른 결과예요. 영업 여부는 지도에서 확인해 주세요.</small>` : ''}
-      ${sights.length ? `<ul class="shops">${sights.map(sightHtml).join('')}</ul>` : ''}
-      ${choose.length ? `${shops.length ? '<h3>다른 관광지 근처에서 찾기</h3>' : ''}${chips(choose.map(p => `<button type="button" data-place="${p.id}">${esc(p.name)}</button>`))}` : ''}`);
+    showAnswer(`<h2>${esc(r.text)}</h2><p class="quote">“${esc(question)}”</p>
+      ${shops.length ? `<ul class="shops card">${shops.map(pickHtml).join('')}</ul>` : ''}
+      ${sights.length ? `<ul class="shops card">${sights.map(sightHtml).join('')}</ul>` : ''}
+      ${choose.length ? `${shops.length ? '<h3>다른 관광지 근처에서 찾기</h3>' : ''}${chips(choose.map(p => `<button type="button" data-place="${p.id}">${esc(p.name)}</button>`))}` : ''}
+      <small id="how-found">${r.ai ? 'AI 추천이에요.' : '키워드로만 찾은 결과예요.'}${shops.length ? ' 업종과 직선거리로 골랐으니 영업 여부는 지도에서 확인해 주세요.' : ''}</small>`);
   }
 
   const here = () => {
@@ -526,7 +633,7 @@
   async function askFor(question) {
     if (asking) asking.abort();
     const mine = asking = new AbortController();
-    showAnswer(`<small>${esc(question)}</small><h2>추천할 곳을 찾고 있어요</h2>`);
+    showAnswer(`<h2>추천할 곳을 찾고 있어요</h2><p class="quote">“${esc(question)}”</p>`);
     const r = await window.Recommend.ask(question, here(), mine.signal);
     if (asking !== mine) return;
     asking = null;
@@ -556,13 +663,8 @@
         showResult({ want, ai: false, ...window.Recommend.pick(want) }, input.dataset.last);
       } else if (b.dataset.spot) {
         e.preventDefault();
-        const region = b.hash.slice(1);
         closeAnswer();
-        if (!current() || current().id !== region) {
-          history.pushState(null, '', `#${region}`);
-          render();
-        }
-        document.getElementById(`spot-${b.dataset.spot}`).scrollIntoView();
+        openSpot(b.hash.slice(1), b.dataset.spot);
       }
     };
     $('#ask').onkeydown = e => { if (e.key === 'Escape') closeAnswer(); };
@@ -575,11 +677,20 @@
     return t && t.open ? t : null;
   };
 
+  function draw(tile) {
+    const intro = !location.hash;
+    if (tile) renderRegion(tile);
+    else if (intro) renderIntro();
+    else if (location.hash === '#stamps') renderStamps();
+    else renderHome();
+    $('#ask').hidden = intro;
+    document.body.classList.toggle('sea-page', Boolean($('.sea')));
+  }
+
   function render() {
     const tile = current();
     document.title = tile ? `${tile.name} - 모두의 전북` : '모두의 전북';
-    if (tile) renderRegion(tile);
-    else renderHome();
+    draw(tile);
     window.scrollTo(0, 0);
   }
 
@@ -613,8 +724,9 @@
     if (e.key !== KEY && e.key !== null) return;
     const tile = current();
     if (tile) refreshRegion(tile.id);
-    else renderHome();
+    else draw(null);
   });
+  window.addEventListener('resize', () => { if (current()) drawMap(load(), current().id); });
   setupAsk();
   route();
 })();
