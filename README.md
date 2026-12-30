@@ -24,4 +24,5 @@ AI 기반 둘레길 관광 및 지역 상권 활성화 플랫폼
 - CSV를 바꾼 뒤에는 `python3 tools/build_data.py`를 실행하세요.
 - 시작 상태는 `assets/app.js`의 `initialState`에 있습니다.
 - 도장과 방명록은 접속한 브라우저의 localStorage에만 저장됩니다.
-- 첫 화면은 `index.html`, 지도는 `#home`, 스탬프판과 쿠폰과 초기화 버튼은 `#stamps`에 있습니다.
+- 첫 화면은 `index.html`, 지도는 `#home`, 스탬프판과 초기화 버튼은 `#stamps`에 있습니다.
+- 휴대폰 화면을 기준으로 만들었고, 넓은 화면에서는 480px 폭으로 가운데에 표시합니다.

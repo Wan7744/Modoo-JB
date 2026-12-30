@@ -98,7 +98,7 @@
   const count = (s, region) => MISSIONS.filter(m => has(s, region, m.id)).length;
   const isDone = (s, region) => count(s, region) === MISSIONS.length;
   const doneCount = s => OPEN.filter(t => isDone(s, t.id)).length;
-  const couponOpen = s => doneCount(s) === OPEN.length;
+  const allDone = s => doneCount(s) === OPEN.length;
 
   /* ---------- 도우미 ---------- */
 
@@ -146,21 +146,21 @@
         text: `${name} 완료까지 ${left} 남았어요.`,
         actions: [{ label: '확인', kind: 'main' }],
       });
-    } else if (couponOpen(s)) {
+    } else if (allDone(s)) {
       popup({
         art: stampArt(region, mission),
         title: '세 지역을 모두 정복했어요',
-        text: '2만원 쿠폰이 열렸어요.',
+        text: '스탬프판을 모두 채웠어요.',
         actions: [
           { label: '닫기' },
-          { label: '쿠폰 보기', kind: 'main', run: () => goTo('#stamps') },
+          { label: '내 도장 보기', kind: 'main', run: () => goTo('#stamps') },
         ],
       });
     } else {
       popup({
         art: stampArt(region, mission),
         title: `${name} 정복 완료`,
-        text: `쿠폰까지 ${OPEN.length - doneCount(s)}개 지역 남았어요.`,
+        text: `이제 ${OPEN.length - doneCount(s)}개 지역 남았어요.`,
         actions: [
           { label: '닫기' },
           { label: '지도 보기', kind: 'main', run: () => goTo('#home') },
@@ -242,7 +242,7 @@
           <div data-region="jeonju">${missionStamp('jeonju', 'go', { tilt: -5 })}</div></div>
         <a class="pill dark" href="#home">도장 찍으러 가기</a></div>
       <div class="band"><div class="wrap"><h2>먹고, 가고, 남기면<br>한 지역 정복</h2>
-        <p>전주, 군산, 익산을 모두 정복하면 2만원 쿠폰을 드려요.</p></div></div></div>`;
+        <p>전주, 군산, 익산을 돌며 스탬프판을 채워 보세요.</p></div></div></div>`;
   }
 
   const topHtml = (tab, sub) => `<header class="top"><div class="wrap"><h1>모두의 전북</h1><p>${sub}</p>
@@ -268,7 +268,7 @@
     const left = OPEN.length - doneCount(s);
     // 테두리가 가려지지 않게 열린 지역을 나중에 그린다
     const areas = [...TILES].sort((a, b) => Boolean(a.open) - Boolean(b.open));
-    app.innerHTML = `${topHtml('home', left ? `${left}개 지역을 더 정복하면 2만원 쿠폰` : '세 지역을 모두 정복했어요')}
+    app.innerHTML = `${topHtml('home', left ? `정복할 지역이 ${left}개 남았어요` : '세 지역을 모두 정복했어요')}
       <section class="sea" aria-label="전북 14개 시군 지도"><div class="land">
         <svg viewBox="-3 -3 ${M.w + 6} ${M.h + 6}" aria-hidden="true">${areas.map(t => areaHtml(s, t)).join('')}</svg>
         <ul class="map">${TILES.map(t => tileHtml(s, t)).join('')}</ul></div>
@@ -283,7 +283,7 @@
     const s = load();
     const got = OPEN.reduce((n, t) => n + count(s, t.id), 0);
     const all = OPEN.length * MISSIONS.length;
-    const won = couponOpen(s);
+    const won = allDone(s);
     const spots = OPEN.flatMap(t => window.SPOTS[t.id].map(p => ({ ...p, region: t.id })));
     // 길이 이어지도록 가운데 줄은 오른쪽에서 왼쪽으로 놓는다
     const board = OPEN.map((t, row) => MISSIONS.map((m, i) => {
@@ -297,9 +297,9 @@
         <section><div class="score"><strong>${got} / ${all}</strong><b>${won ? '모두 채웠어요!' : `${all - got}개 남았어요`}</b></div>
         <ol class="board"><li class="end to-down" style="grid-area:1/1">${BUS}<b>출발</b></li>${board}
           <li class="end" style="grid-area:5/3">${FLAG}<b>도착</b></li>
-          <li id="coupon" class="coupon ${won ? 'won' : ''}" style="grid-area:5/1/6/3">${won
-            ? '<strong>20,000원 쿠폰</strong><span>세 지역 정복 기념</span>'
-            : `<strong>2만원 쿠폰</strong><span>${doneCount(s)}/${OPEN.length} 지역 완료</span>`}</li></ol></section>
+          <li class="finish ${won ? 'won' : ''}" style="grid-area:5/1/6/3">${won
+            ? '<strong>스탬프판 완성!</strong><span>세 지역을 모두 정복했어요</span>'
+            : `<strong>${doneCount(s)}/${OPEN.length} 지역 정복</strong><span>모두 채우면 도착</span>`}</li></ol></section>
         <section><div class="score"><strong>${spots.filter(p => visited(s, p.region, p.id)).length} / ${spots.length}</strong><b>관광지 도장</b></div>
         <ul class="collect">${spots.map((p, i) => {
           const on = visited(s, p.region, p.id);
@@ -341,7 +341,7 @@
   function openSpot(region, id) {
     if (!current() || current().id !== region) goTo(`#${region}`);
     chooseSpot(region, id);
-    document.getElementById(`spot-${id}`).scrollIntoView();
+    document.getElementById(`spot-${id}`).scrollIntoView({ inline: 'center' });
   }
 
   /* ---------- 지역 ---------- */
@@ -362,9 +362,9 @@
     const shown = zoom ? spots.filter(o => zoom.includes(o.p.id)) : spots;
     const xs = shown.map(o => o.x), ys = shown.map(o => o.y);
     const mid = v => (Math.min(...v) + Math.max(...v)) / 2, span = v => Math.max(...v) - Math.min(...v);
-    // 핀과 이름표가 잘리지 않을 만큼 여백을 둔다
-    const k = Math.min((Math.min(W, 760) - 150) / Math.max(span(xs), 1), (H - 210) / Math.max(span(ys), 1));
-    const tx = W / 2 - mid(xs) * k, ty = H / 2 + 18 - mid(ys) * k;
+    // 핀과 이름표가 잘리거나 아래 버튼에 가리지 않을 만큼 여백을 둔다
+    const k = Math.min((Math.min(W, 760) - 150) / Math.max(span(xs), 1), (H - 220) / Math.max(span(ys), 1));
+    const tx = W / 2 - mid(xs) * k, ty = H / 2 - 20 - mid(ys) * k;
 
     // 겹치는 관광지는 하나로 묶는다
     const groups = [];
@@ -461,14 +461,14 @@
         <ul id="slots" class="slots card"></ul>
         <section id="sec-go"><h2>가기: ${tile.name} 관광지 ${spots.length}곳</h2>
           <p class="lead">관광지마다 QR을 찍어 도장을 모아 보세요. 한 곳만 찍어도 가기 도장을 받아요. <b id="visited"></b></p>
-          <ul class="spots">${spots.map(spotHtml).join('')}</ul></section>
+          <ul class="spots swipe">${spots.map(spotHtml).join('')}</ul></section>
         <div id="sec-eat" class="by-spot">
           <div class="pick"><label for="near">관광지 선택</label>
             <select id="near">${spots.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>
           <section><h2>먹기: <span id="shops-spot"></span>에서 가까운 가게</h2>
             <p class="lead">가게에 있는 QR을 찍으면 먹기 도장을 받아요. 거리는 직선거리예요.</p>
             <div class="demo" data-demo="eat"></div>
-            <div id="shops" class="cols"></div></section>
+            <div id="shops" class="swipe"></div></section>
           <section id="sec-leave"><h2>남기기: <span id="notes-spot"></span> 방명록</h2>
           <form id="note-form" class="card" novalidate>
             <label for="note-text">다음 사람에게 어떤 말을 해주고 싶나요? <em>필수</em></label>
