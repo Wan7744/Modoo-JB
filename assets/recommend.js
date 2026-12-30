@@ -100,7 +100,9 @@ window.Recommend = (() => {
 
     // 이미 있는 곳의 이름은 특징으로 세지 않는다
     const rest = named.reduce((t, x) => t.replace(WORDS[x.p.name][0], ' '), text);
-    want.sights = SPOTS.map(p => ({ id: p.id, n: (rest.match(new RegExp(WORDS[p.name][1], 'g')) || []).length }))
+    const words = p => [...new Set(rest.match(new RegExp(WORDS[p.name][1], 'g')) || [])];
+    want.whys = Object.fromEntries(SPOTS.filter(p => words(p).length).map(p => [p.id, `‘${words(p).join('’, ‘')}’ 이야기에 어울리는 곳이에요.`]));
+    want.sights = SPOTS.map(p => ({ id: p.id, n: words(p).length }))
       .filter(x => x.n && x.id !== want.place && !want.notPlace.includes(x.id)).sort((a, b) => b.n - a.n).map(x => x.id);
     if (want.sights.length || want.region || want.parking || want.toilet || SIGHT.test(text)) want.kind = 'sight';
     want.self = Boolean(want.place) && !NEAR.test(text); // "미륵사지 알려줘"처럼 그곳 자체를 찾는 말
@@ -119,6 +121,8 @@ window.Recommend = (() => {
   // 받침에 맞는 조사 붙이기
   const josa = (word, closed, open) => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 ? closed : open);
 
+  const meter = m => (m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`);
+
   // here: 지금 보고 있는 지역과 관광지. 문장에 장소가 없을 때만 쓴다.
   function pick(want, here = {}) {
     if (want.kind === 'closed') return { text: '그 지역은 아직 준비 중이에요. 지금은 전주, 군산, 익산을 추천할 수 있어요.' };
@@ -133,9 +137,11 @@ window.Recommend = (() => {
       if (!region) return { text: `${label(want.types)}, 어느 관광지 근처에서 찾을까요?`, choose: SPOTS };
       const seen = new Set();
       const shops = (place ? [place] : SPOTS.filter(p => p.region === region))
-        .flatMap(p => window.SHOPS[p.id].map(s => ({ ...s, from: p.name })))
+        .flatMap(p => window.SHOPS[p.id].map(s => ({ ...s, from: p.name, spot: p.id })))
         .filter(s => want.types.includes(s.type)).sort((a, b) => a.m - b.m)
-        .filter(s => { const k = s.name + s.addr; return !seen.has(k) && seen.add(k); }).slice(0, MAX);
+        .filter(s => { const k = s.name + s.addr; return !seen.has(k) && seen.add(k); }).slice(0, MAX)
+        .map((s, i) => ({ ...s, why: [want.message, i ? `${josa(s.from, '과', '와')}의 직선거리는 ${meter(s.m)}이고, 업종은 ${josa(s.type, '이에요', '예요')}.`
+          : `찾으신 업종 가운데 ${s.from}에서 가장 가까워요. 직선거리 ${meter(s.m)}, 업종은 ${josa(s.type, '이에요', '예요')}.`].filter(Boolean).join(' ') }));
       const where = place ? place.name : `${REGION[region]} 관광지`;
       return {
         text: shops.length ? `${where}에서 가까운 ${label(want.types)}, 거리순으로 골랐어요.`
@@ -160,6 +166,11 @@ window.Recommend = (() => {
     list = list.slice(0, want.self ? 3 : 4);
     if (!list.length) return { text: '조건에 맞는 관광지를 찾지 못했어요. 조건을 줄여서 다시 물어봐 주세요.' };
     const cond = [want.parking && '주차장', want.toilet && '화장실'].filter(Boolean).join('과 ');
+    list = list.map(p => {
+      const base = (want.whys && want.whys[p.id]) || (p === from ? '찾으신 곳이에요.' : p.m !== undefined ? `${from.name}에서 직선거리로 ${meter(p.m)}예요.` : want.message || '');
+      const facts = [want.parking && '주차장', want.toilet && '화장실'].filter(Boolean).join('과 ');
+      return { ...p, why: [base, facts && `${josa(facts, '이', '가')} 있어요.`, want.smart ? '' : p.desc].filter(Boolean).join(' ') };
+    });
     const text = want.message || (from && want.self ? `${josa(from.name, '과', '와')} 그 가까이에 있는 관광지예요.`
       : from ? `${from.name}에서 가까운 관광지, 거리순으로 골랐어요.`
         : byTaste ? '말씀하신 분위기와 어울리는 관광지예요.'
@@ -180,12 +191,12 @@ window.Recommend = (() => {
     if (window.claude) await Promise.race([ready, wait(3000)]);
     if (!sample) return null;
     const prompt = `너는 전북 여행 앱의 추천 도우미다. 여행자의 문장을 읽고 아래 JSON 하나만 답한다.
-{"kind":"food|sight|drink|closed|none","place":관광지 id 또는 null,"region":"jeonju|gunsan|iksan" 또는 null,"types":[업종],"sights":[관광지 id],"parking":true|false,"message":"한국어 한두 문장"}
+{"kind":"food|sight|drink|closed|none","place":관광지 id 또는 null,"region":"jeonju|gunsan|iksan" 또는 null,"types":[업종],"sights":[{"id":관광지 id,"why":"그곳을 고른 이유 한 문장"}],"parking":true|false,"message":"한국어 한두 문장"}
 - food: 음식점이나 카페를 원할 때. types는 업종 목록에서 원하는 것만 정확히 그대로 고른다. 먹고 싶은 것이 막연하면 식사 업종을 넓게 고른다.
 - sight: 관광지를 원할 때. sights에 어울리는 순서로 최대 4곳을 고른다. 문장에 지역이 있으면 그 지역에서만 고른다.
 - drink: 술집을 원할 때. closed: 전주, 군산, 익산이 아닌 전북 지역을 물을 때. none: 여행 추천과 관계없을 때.
 - place는 여행자가 지금 있거나 기준으로 삼은 관광지다. 문장에 없으면 null.
-- message는 고른 이유만 짧고 다정하게 쓴다. 목록에 없는 사실, 가게 이름, 가격, 영업시간은 쓰지 않는다.
+- message는 여행자의 말을 어떻게 이해해서 골랐는지 이유만 짧고 다정하게 쓴다(food는 고른 업종의 이유). why는 여행자의 말과 그 관광지의 설명을 이어서 쓴다. 둘 다 목록에 없는 사실, 가게 이름, 가격, 영업시간은 쓰지 않는다.
 관광지: ${JSON.stringify(SPOTS.map(p => ({ id: p.id, region: p.region, name: p.name, desc: p.desc, hours: p.hours, parking: p.parking })))}
 업종: ${JSON.stringify(SHOP_TYPES)}
 지금 보고 있는 지역: ${here.region || '없음'}
@@ -215,7 +226,9 @@ window.Recommend = (() => {
       place: place ? place.id : null,
       region: place ? place.region : Object.hasOwn(REGION, a.region) ? a.region : null,
       types: list(a.types).filter(t => SHOP_TYPES.includes(t)),
-      sights: [...new Set(list(a.sights))].filter(byId),
+      sights: [...new Set(list(a.sights).map(x => (x && x.id) || x))].filter(byId),
+      whys: Object.fromEntries(list(a.sights).filter(x => x && byId(x.id) && typeof x.why === 'string').map(x => [x.id, x.why.slice(0, 160)])),
+      smart: true,
       parking: a.parking === true,
       message: typeof a.message === 'string' ? a.message.slice(0, 160) : '',
     };

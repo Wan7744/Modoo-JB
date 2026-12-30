@@ -51,8 +51,34 @@ window.Art = (() => {
   };
   const scene = name => `<svg class="scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENE[name] || SCENE.금마관광지}</svg>`;
 
+  // 업종별 음식 그림
+  const steam = l('M42 30c-4-5 4-7 0-13M54 30c-4-5 4-7 0-13', '#3a3230', 3);
+  const table = r(0, 0, 100, 100, SKY) + r(0, 62, 100, 38, WOOD) + l('M0 74h100M0 88h100', '#b57c4e', 1.5);
+  const bowl = inner => table + inner + p('M20 50h60c0 20-10 32-30 32S20 70 20 50z', CREAM) + l('M20 50h60c0 20-10 32-30 32S20 70 20 50z', '#3a3230', 3);
+  const plate = inner => table + '<ellipse cx="50" cy="74" rx="40" ry="11" fill="#fff"/>' + inner;
+  const DISH = {
+    cup: table + '<ellipse cx="50" cy="76" rx="36" ry="9" fill="#fff"/>' + l('M68 46h6q10 0 8 10-2 10-15 9', '#3a3230', 4) + p('M28 42h42v20q0 14-14 14H42q-14 0-14-14z', CREAM) + l('M28 42h42v20q0 14-14 14H42q-14 0-14-14z', '#3a3230', 4) + steam,
+    bread: plate(p('M22 70V54q-8-16 12-18h34q20 2 12 18v16z', '#e0a868') + l('M22 70V54q-8-16 12-18h34q20 2 12 18v16zM40 44v8M52 44v8M64 44v8', '#3a3230', 3)),
+    ice: table + p('M28 54h44l-8 28H36z', '#a9d8ea') + c(38, 46, 13, CREAM) + c(62, 46, 13, '#ee9fb4') + c(50, 34, 13, '#fff') + c(50, 19, 4, RED),
+    rice: bowl('<ellipse cx="50" cy="48" rx="26" ry="13" fill="#fff"/>' + c(40, 42, 5, RED) + c(60, 42, 5, DEEP) + c(50, 39, 6, '#ffcf5c') + steam),
+    noodle: bowl(l('M30 48q5-10 10 0t10 0 10 0 10 0M34 42q5-8 10 0t10 0 10 0', '#f3d9a4', 5) + l('M58 46 78 14M66 47 86 18', BROWN, 3)),
+    grill: table + '<ellipse cx="50" cy="68" rx="38" ry="15" fill="#3a3230"/>' + l('M22 62h56M18 69h64M24 76h52', '#8d867c', 2) + p('M28 60q8-8 18-2t14 0l-4 9q-8 4-14-1t-14 2z', RED) + p('M54 70q8-7 18-2l-4 7q-8 2-14 0z', '#e08a68') + steam,
+    chicken: plate(p('M30 66q-6-24 18-28 22 0 20 20-4 14-24 14z', '#d98a3d') + l('M66 50l14-12', CREAM, 7) + c(82, 34, 5, CREAM) + c(80, 41, 4, CREAM)),
+    pizza: plate(p('M20 44q30-20 60 0L50 80z', '#ffcf5c') + p('M16 46q34-26 68 0l-5 6q-29-20-58 0z', WOOD) + c(42, 52, 5, RED) + c(59, 53, 5, RED) + c(50, 66, 4, RED)),
+    burger: plate(p('M24 50q2-20 26-20t26 20z', '#e0a868') + r(22, 50, 56, 6, GREEN, 3) + r(24, 55, 52, 8, '#7a4630', 3) + r(24, 63, 52, 10, '#e0a868', 4)),
+    fish: plate(p('M18 60q24-24 48-2l14-12v28L66 62q-24 20-48-2z', '#83b6c9') + c(30, 57, 2.5, '#3a3230') + l('M42 50q6 9 0 18', '#3a3230', 2)),
+  };
+  const KIND = [[/카페/, 'cup'], [/빵|떡|토스트/, 'bread'], [/아이스/, 'ice'], [/국수|냉면|면 요리|마라|베트남|중국/, 'noodle'], [/돼지|소고기|곱창|족발/, 'grill'], [/치킨|닭/, 'chicken'], [/피자/, 'pizza'], [/버거/, 'burger'], [/회|해산물|복/, 'fish']];
+  const dishOf = type => DISH[(KIND.find(([re]) => re.test(type)) || [0, 'rice'])[1]];
+  const wrap = inner => `<svg class="scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${inner}</svg>`;
+  const dish = type => wrap(dishOf(type));
+  const isCafe = type => /카페|빵|떡|토스트|아이스/.test(type);
+  const store = type => wrap(r(0, 0, 100, 100, MINT) + c(86, 14, 8, CREAM) + tree(8, 46, 16) + tree(94, 50, 15) + r(0, 84, 100, 16, GREEN) + r(18, 36, 64, 50, CREAM)
+    + r(32, 18, 36, 20, RED, 3) + `<g fill="none" stroke="#fef7ed" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" transform="translate(37 14) scale(.26)">${isCafe(type) ? '<path d="M28 42h42v20q0 14-14 14H42q-14 0-14-14zM70 46h6q8 0 6 9-2 8-13 7M42 32c-4-5 4-7 0-13M56 32c-4-5 4-7 0-13"/>' : ICON.eat}</g>`
+    + [0, 1, 2, 3, 4, 5].map(i => p(`M${14 + i * 12} 42h12v10a6 6 0 0 1-12 0z`, i % 2 ? '#fff' : RED)).join('') + r(24, 62, 26, 16, WATER, 1) + l('M24 62h26v16H24z', BROWN, 2) + r(58, 60, 15, 26, BROWN));
+
   const BUS = '<svg viewBox="0 0 60 44" fill="currentColor" aria-hidden="true"><path d="M6 6h46q3 0 4 4l2 14v12H4V10q0-4 2-4zm3 5v9h9v-9zm13 0v9h9v-9zm13 0v9h9v-9zm12 0 1 9h6l-2-9z" fill-rule="evenodd"/><circle cx="17" cy="37" r="6"/><circle cx="45" cy="37" r="6"/></svg>';
   const FLAG = '<svg viewBox="0 0 60 50" fill="currentColor" aria-hidden="true"><path d="M22 4h4v36h-4zM26 6q10-5 16 0t12 1v17q-8 4-13 0t-15 1z"/><ellipse cx="24" cy="42" rx="13" ry="4" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
 
-  return { stamp, scene, BUS, FLAG };
+  return { stamp, scene, dish, store, BUS, FLAG };
 })();

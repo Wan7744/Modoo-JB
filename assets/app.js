@@ -31,7 +31,7 @@
 
   const MAX_TEXT = 60;
 
-  const { stamp, scene, BUS, FLAG } = window.Art;
+  const { stamp, scene, dish, store, BUS, FLAG } = window.Art;
   const M = window.MAP;
 
   /* ---------- 저장 ---------- */
@@ -348,6 +348,7 @@
 
   /* 관광지 지도 */
 
+  let target = null; // 추천에서 '지도에서 보기'를 누른 가게나 관광지
   let zoom = null; // 묶음을 눌러 확대했을 때 보여 줄 관광지 id들
 
   const chooseSpot = (region, id) => {
@@ -359,17 +360,20 @@
     const box = $('#spot-map');
     const W = box.clientWidth, H = box.clientHeight;
     const spots = window.SPOTS[region].map(p => ({ p, x: (p.lng - M.x0) * M.kx, y: (M.y1 - p.lat) * M.ky }));
-    const shown = zoom ? spots.filter(o => zoom.includes(o.p.id)) : spots;
+    const shop = target && target.type ? { p: target, x: (target.lng - M.x0) * M.kx, y: (M.y1 - target.lat) * M.ky } : null;
+    const shown = shop ? [shop, ...spots.filter(o => o.p.id === target.spot)] : zoom ? spots.filter(o => zoom.includes(o.p.id)) : spots;
     const xs = shown.map(o => o.x), ys = shown.map(o => o.y);
     const mid = v => (Math.min(...v) + Math.max(...v)) / 2, span = v => Math.max(...v) - Math.min(...v);
     // 핀과 이름표가 잘리거나 아래 버튼에 가리지 않을 만큼 여백을 둔다
-    const k = Math.min((Math.min(W, 760) - 150) / Math.max(span(xs), 1), (H - 220) / Math.max(span(ys), 1));
+    const k = Math.min((Math.min(W, 760) - 150) / Math.max(span(xs), .3), (H - 220) / Math.max(span(ys), .3), 600);
     const tx = W / 2 - mid(xs) * k, ty = H / 2 - 20 - mid(ys) * k;
 
     // 겹치는 관광지는 하나로 묶는다
     const groups = [];
+    const mark = shop && { x: shop.x * k + tx, y: shop.y * k + ty };
     for (const o of spots) {
       const at = { x: o.x * k + tx, y: o.y * k + ty };
+      if (mark && Math.hypot(mark.x - at.x, mark.y - at.y) < 74) continue;
       const near = groups.find(g => Math.hypot(g.x - at.x, g.y - at.y) < 74);
       if (near) near.list.push(o.p);
       else if (at.x > 0 && at.x < W && at.y > 0 && at.y < H) groups.push({ ...at, list: [o.p] });
@@ -381,10 +385,10 @@
         return `<li ${pos}><button type="button" class="bunch" data-bunch="${g.list.map(x => x.id).join(' ')}"><b>${g.list.length}</b><span>${esc(shortName(p))} 외 ${g.list.length - 1}곳</span></button></li>`;
       }
       const n = s.notes.filter(x => x.region === region && x.spot === p.name).length;
-      return `<li ${pos}><button type="button" class="pin ${visited(s, region, p.id) ? 'got' : ''}" data-pin="${p.id}"><i>${scene(p.name)}</i>${n ? `<b>${n}<span class="sr">개의 글</span></b>` : ''}<span>${esc(shortName(p))}</span></button></li>`;
-    }).join('');
+      return `<li ${pos}><button type="button" class="pin ${visited(s, region, p.id) ? 'got' : ''} ${target && target.id === p.id ? 'here' : ''}" data-pin="${p.id}"><i>${scene(p.name)}</i>${n ? `<b>${n}<span class="sr">개의 글</span></b>` : ''}<span>${esc(shortName(p))}</span></button></li>`;
+    }).join('') + (mark ? `<li style="left:${mark.x.toFixed(1)}px;top:${mark.y.toFixed(1)}px"><a class="pin here" href="${mapUrl(target)}" target="_blank" rel="noopener"><i>${store(target.type)}</i><span>${esc(target.name)}</span></a></li>` : '');
     box.innerHTML = `<svg aria-hidden="true"><g transform="translate(${tx.toFixed(1)} ${ty.toFixed(1)}) scale(${k.toFixed(3)})">${TILES.map(t => `<path class="${t.id === region ? 'mine' : 'other'}" d="${M.shapes[t.id].d}"/>`).join('')}</g></svg>
-      <ul>${pins}</ul>${zoom ? `<button type="button" class="pill back" data-all>${byId(region).name} 전체</button>` : '<a class="pill back" href="#home">전북 전체</a>'}`;
+      <ul>${pins}</ul>${shop ? `<a class="pill outside" href="${mapUrl(target)}" target="_blank" rel="noopener">카카오맵</a>` : ''}${zoom || shop ? `<button type="button" class="pill back" data-all>${byId(region).name} 전체</button>` : '<a class="pill back" href="#home">전북 전체</a>'}`;
   }
 
   function slotsHtml(s, region) {
@@ -481,10 +485,12 @@
           <ul id="notes" class="notes"></ul></section>
         </div>
       </div></div>`;
-    zoom = null;
+    zoom = target = null;
+    drawMap(load(), tile.id);
     $('#spot-map').onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
+      target = null;
       if (b.dataset.pin) return openSpot(tile.id, b.dataset.pin);
       zoom = b.dataset.bunch ? b.dataset.bunch.split(' ') : null;
       drawMap(load(), tile.id);
@@ -603,26 +609,76 @@
     if (asking) asking.abort();
     asking = null;
     answer.hidden = true;
+    $('#ask-form').hidden = false;
   }
 
-  function showAnswer(html) {
+  // picked: 추천 한 곳을 보여 줄 때는 검색창 대신 '지도에서 보기' 버튼을 둔다
+  function showAnswer(html, picked = false) {
+    $('#ask-form').hidden = picked;
+    answer.classList.toggle('picked-one', picked);
     answer.innerHTML = `<button type="button" class="close" data-close aria-label="추천 닫기"></button><div aria-live="polite">${html}</div>`;
     answer.hidden = false;
     answer.scrollTop = 0;
   }
 
   const chips = list => `<p class="chips">${list.join('')}</p>`;
-  const sightHtml = p => `<li class="sight"><a href="#${p.region}" data-spot="${p.id}">${scene(p.name)}<b>${esc(p.name)}</b><span class="far">${p.m === undefined ? byId(p.region).name : distance(p.m)}</span><small>${esc(p.desc)}</small></a></li>`;
-  const pickHtml = p => shopHtml(p).replace('<small>', `<small>${esc(p.from)} 기준 · `);
+  let lastItems = [];
+  let lastResult = null;
+
+  const chooseHtml = (list, title) => (list.length ? `${title ? `<h3>${title}</h3>` : ''}${chips(list.map(p => `<button type="button" data-place="${p.id}">${esc(p.name)}</button>`))}` : '');
 
   function showResult(r, question) {
     lastWant = r.want;
-    const { shops = [], sights = [], choose = [] } = r;
-    showAnswer(`<h2>${esc(r.text)}</h2><p class="quote">“${esc(question)}”</p>
-      ${shops.length ? `<ul class="shops card">${shops.map(pickHtml).join('')}</ul>` : ''}
-      ${sights.length ? `<ul class="shops card">${sights.map(sightHtml).join('')}</ul>` : ''}
-      ${choose.length ? `${shops.length ? '<h3>다른 관광지 근처에서 찾기</h3>' : ''}${chips(choose.map(p => `<button type="button" data-place="${p.id}">${esc(p.name)}</button>`))}` : ''}
-      <small id="how-found">${r.ai ? 'AI 추천이에요.' : '키워드로만 찾은 결과예요.'}${shops.length ? ' 업종과 직선거리로 골랐으니 영업 여부는 지도에서 확인해 주세요.' : ''}</small>`);
+    lastResult = { ...r, question };
+    lastItems = r.shops && r.shops.length ? r.shops : r.sights || [];
+    if (lastItems.length) showPick(0);
+    else showAnswer(`<h2>${esc(r.text)}</h2><p class="quote">“${esc(question)}”</p>${chooseHtml(r.choose || [])}`);
+  }
+
+  // 물어본 말과 겹치는 글자가 많은 방명록부터 두 개
+  function closeNotes(spot, question) {
+    const pairs = t => { const x = t.replace(/[^가-힣a-z0-9]/gi, ''); return Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2)); };
+    const asked = new Set(pairs(question));
+    return load().notes.filter(n => n.region === spot.region && n.spot === spot.name)
+      .map(n => ({ n, hit: pairs(n.text).filter(x => asked.has(x)).length }))
+      .sort((a, b) => b.hit - a.hit).slice(0, 2).map(x => x.n);
+  }
+
+  // 추천 한 곳: 그림, 고른 이유, 방명록, 다른 후보
+  function showPick(index) {
+    const { ai, question, choose = [] } = lastResult;
+    const p = lastItems[index];
+    const spot = p.type ? OPEN.flatMap(t => window.SPOTS[t.id].map(x => ({ ...x, region: t.id }))).find(x => x.id === p.spot) : p;
+    const figure = (svg, caption) => `<figure>${svg}<figcaption>${esc(caption)}</figcaption></figure>`;
+    const near = kind => spot[kind][0];
+    const pictures = p.type
+      ? [figure(store(p.type), p.addr), figure(dish(p.type), p.type), figure(scene(spot.name), `${spot.name}에서 ${distance(p.m)}`)]
+      : [figure(scene(p.name), p.addr), figure(dish(near('meals').type), `근처 식사: ${near('meals').name}`), figure(dish(near('snacks').type), `근처 카페·간식: ${near('snacks').name}`)];
+    const notes = closeNotes(spot, question);
+    const others = lastItems.map((x, i) => (i === index ? '' : `<li><button type="button" data-pick="${i}">${x.type ? store(x.type) : scene(x.name)}<b>${esc(x.name)}</b><span class="far">${x.m === undefined ? byId(x.region).name : distance(x.m)}</span></button></li>`)).join('');
+    showAnswer(`<h2>${esc(p.name)}, 어때요?</h2><p class="quote">“${esc(question)}”</p>
+      <div class="pictures" tabindex="0" role="group" aria-label="그림">${pictures.join('')}</div>
+      <div class="card why"><h3>${ai ? 'AI가 고른 이유' : '이곳을 고른 이유'}</h3><p>${esc(p.why)}</p>
+        ${notes.length ? `<h4>${esc(shortName(spot))} 방명록</h4>${notes.map(n => `<blockquote>“${esc(n.text)}”</blockquote>`).join('')}` : ''}</div>
+      ${others ? `<h3>다른 추천</h3><ul class="card others">${others}</ul>` : ''}
+      ${chooseHtml(choose, '다른 관광지 근처에서 찾기')}
+      <small id="how-found">${ai ? '추천은 AI가 했어요.' : 'AI가 연결되지 않아 키워드로 찾은 결과예요.'} 그림은 예시예요.${notes.length ? ' 색칠된 문장은 방명록 원문이에요.' : ''}${p.type ? ' 영업 여부는 지도에서 확인해 주세요.' : ''}</small>
+      <div class="cta"><button type="button" class="main" data-map="${index}">지도에서 보기</button></div>`, true);
+  }
+
+  // 지역 지도에 추천한 곳을 표시한다
+  function showOnMap(p) {
+    const region = p.type ? OPEN.find(t => window.SPOTS[t.id].some(x => x.id === p.spot)).id : p.region;
+    closeAnswer();
+    if (!current() || current().id !== region) goTo(`#${region}`);
+    chooseSpot(region, p.type ? p.spot : p.id);
+    target = p;
+    if (!p.type) {
+      const far = x => Math.hypot(x.lat - p.lat, (x.lng - p.lng) * 0.81);
+      zoom = [...window.SPOTS[region]].sort((a, b) => far(a) - far(b)).slice(0, 3).map(x => x.id);
+    }
+    drawMap(load(), region);
+    window.scrollTo(0, 0);
   }
 
   const here = () => {
@@ -633,7 +689,7 @@
   async function askFor(question) {
     if (asking) asking.abort();
     const mine = asking = new AbortController();
-    showAnswer(`<h2>추천할 곳을 찾고 있어요</h2><p class="quote">“${esc(question)}”</p>`);
+    showAnswer(`<h2>추천할 곳을 찾고 있어요</h2><p class="quote">“${esc(question)}”</p><p class="busy">관광지와 근처 가게 목록에서 가장 어울리는 곳을 고르는 중이에요</p>`);
     const r = await window.Recommend.ask(question, here(), mine.signal);
     if (asking !== mine) return;
     asking = null;
@@ -652,19 +708,17 @@
     const showExamples = () => showAnswer(`<h2>이렇게 물어보세요</h2>${chips(EXAMPLES.map(t => `<button type="button" data-example>${t}</button>`))}`);
     input.onfocus = () => { if (answer.hidden && !input.value) showExamples(); };
     answer.onclick = e => {
-      const b = e.target.closest('button, a[data-spot]');
+      const b = e.target.closest('button');
       if (!b) return;
       if (b.matches('[data-close]')) closeAnswer();
+      else if (b.matches('[data-pick]')) showPick(Number(b.dataset.pick));
+      else if (b.matches('[data-map]')) showOnMap(lastItems[b.dataset.map]);
       else if (b.matches('[data-example]')) {
         input.value = input.dataset.last = b.textContent;
         askFor(b.textContent);
       } else if (b.dataset.place) {
         const want = { ...lastWant, place: b.dataset.place };
         showResult({ want, ai: false, ...window.Recommend.pick(want) }, input.dataset.last);
-      } else if (b.dataset.spot) {
-        e.preventDefault();
-        closeAnswer();
-        openSpot(b.hash.slice(1), b.dataset.spot);
       }
     };
     $('#ask').onkeydown = e => { if (e.key === 'Escape') closeAnswer(); };
