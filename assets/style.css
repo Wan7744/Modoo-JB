@@ -228,8 +228,12 @@ form.card .main{width:100%}
 .pictures figcaption{margin-top:6px;font-size:13px;line-height:1.35;color:var(--soft)}
 #answer .why{padding:18px 16px}
 #answer .why h3{margin:0 0 4px}
-.why h4{margin:14px 0 8px;font-size:15px}
-.why blockquote{margin:0 0 8px;padding:12px 14px;border-radius:14px;background:#fde9dc;font-weight:700;font-size:15px}
+#answer .reviews{padding:18px 16px 10px}
+#answer .reviews h3{margin:0 0 10px}
+.reviews blockquote{margin:0 0 8px;padding:14px;border-radius:14px;background:#fde9dc}
+.reviews blockquote p{font-weight:700;margin-bottom:2px}
+.reviews mark{background:none;color:inherit;text-decoration:underline 3px #e08a68;text-underline-offset:4px}
+.reviews .none{padding-bottom:8px;color:var(--soft)}
 .others button{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;width:100%;min-height:60px;padding:8px 0;background:none;border-radius:0;text-align:left}
 .others button:hover{background:none}
 .others button:hover b{text-decoration:underline}

@@ -52,6 +52,7 @@
     notes: [
       { region: 'gunsan', spot: '은파관광지', text: '은파호수 물빛다리 야경이 정말 예뻤어요.', sample: true },
       { region: 'jeonju', spot: '한옥마을', text: '한옥마을 골목은 아침 일찍 걸어야 제맛!', sample: true },
+      { region: 'jeonju', spot: '전주수목원', text: '숲에 오는 기분', sample: true },
     ],
   });
 
@@ -66,6 +67,10 @@
     if (!s.spots) s.spots = start.spots;
     for (const n of s.notes) {
       if (n.sample && !n.spot) n.spot = samples.find(x => x.region === n.region)?.spot;
+    }
+    // 나중에 추가한 예시 글도 이미 쓰던 사람에게 보이게 한다
+    for (const x of samples) {
+      if (!s.notes.some(n => n.sample && n.region === x.region && n.spot === x.spot)) s.notes.push(x);
     }
     return s;
   }
@@ -600,7 +605,7 @@
 
   /* ---------- 추천 ---------- */
 
-  const EXAMPLES = ['한옥마을에서 놀고 있는데 카페 가고 싶어', '아이랑 갈 만한 곳 추천해줘', '은파 근처에서 국밥 먹고 싶어'];
+  const EXAMPLES = ['한옥마을에서 놀고 있는데 카페 가고 싶어', '아이랑 갈 만한 곳 추천해줘', '은파 근처에서 국밥 먹고 싶어', '숲에 있는 기분을 느끼고 싶어.'];
   const answer = $('#answer');
   let asking = null; // 진행 중인 질문. 새로 물으면 앞의 것은 취소한다
   let lastWant = null;
@@ -635,13 +640,21 @@
     else showAnswer(`<h2>${esc(r.text)}</h2><p class="quote">“${esc(question)}”</p>${chooseHtml(r.choose || [])}`);
   }
 
-  // 물어본 말과 겹치는 글자가 많은 방명록부터 두 개
-  function closeNotes(spot, question) {
-    const pairs = t => { const x = t.replace(/[^가-힣a-z0-9]/gi, ''); return Array.from({ length: Math.max(0, x.length - 1) }, (_, i) => x.slice(i, i + 2)); };
-    const asked = new Set(pairs(question));
-    return load().notes.filter(n => n.region === spot.region && n.spot === spot.name)
-      .map(n => ({ n, hit: pairs(n.text).filter(x => asked.has(x)).length }))
-      .sort((a, b) => b.hit - a.hit).slice(0, 2).map(x => x.n);
+  // 그 관광지의 후기 두 개. 추천할 때 실제로 참고한 후기(cited)가 있으면 그것만 보여 준다.
+  function reviewsFor(p, spot, question) {
+    const all = load().notes.filter(n => n.region === spot.region && n.spot === spot.name);
+    const used = all.filter(n => p.reviews.includes(n.text));
+    const closest = n => window.Recommend.common(question, n.text).length;
+    return used.length ? { cited: true, notes: used.slice(0, 3) }
+      : { cited: false, notes: all.sort((a, b) => closest(b) - closest(a)).slice(0, 2) };
+  }
+
+  // 질문과 겹친 낱말에 밑줄을 긋는다
+  function marked(text, question) {
+    const words = window.Recommend.common(question, text);
+    if (!words.length) return esc(text);
+    // 낱말은 한글, 영문, 숫자뿐이라 정규식에 그대로 써도 안전하다
+    return text.split(new RegExp(`(${words.join('|')})`, 'i')).map((t, i) => (i % 2 ? `<mark>${esc(t)}</mark>` : esc(t))).join('');
   }
 
   // 추천 한 곳: 그림, 고른 이유, 방명록, 다른 후보
@@ -654,15 +667,16 @@
     const pictures = p.type
       ? [figure(store(p.type), p.addr), figure(dish(p.type), p.type), figure(scene(spot.name), `${spot.name}에서 ${distance(p.m)}`)]
       : [figure(scene(p.name), p.addr), figure(dish(near('meals').type), `근처 식사: ${near('meals').name}`), figure(dish(near('snacks').type), `근처 카페·간식: ${near('snacks').name}`)];
-    const notes = closeNotes(spot, question);
+    const { cited, notes } = reviewsFor(p, spot, question);
     const others = lastItems.map((x, i) => (i === index ? '' : `<li><button type="button" data-pick="${i}">${x.type ? store(x.type) : scene(x.name)}<b>${esc(x.name)}</b><span class="far">${x.m === undefined ? byId(x.region).name : distance(x.m)}</span></button></li>`)).join('');
     showAnswer(`<h2>${esc(p.name)}, 어때요?</h2><p class="quote">“${esc(question)}”</p>
       <div class="pictures" tabindex="0" role="group" aria-label="그림">${pictures.join('')}</div>
-      <div class="card why"><h3>${ai ? 'AI가 고른 이유' : '이곳을 고른 이유'}</h3><p>${esc(p.why)}</p>
-        ${notes.length ? `<h4>${esc(shortName(spot))} 방명록</h4>${notes.map(n => `<blockquote>“${esc(n.text)}”</blockquote>`).join('')}` : ''}</div>
+      <div class="card why"><h3>${ai ? 'AI가 고른 이유' : '이곳을 고른 이유'}</h3><p>${esc(p.why)}</p></div>
+      <div class="card reviews"><h3>${cited ? '참고한 후기' : `${esc(shortName(spot))} 후기`}</h3>
+        ${notes.length ? notes.map(n => `<blockquote><p>“${marked(n.text, question)}”</p><small>${esc(shortName(spot))} · ${n.sample ? '예시 글' : `${day(n.at)} · 내가 쓴 글`}</small></blockquote>`).join('') : '<p class="none">아직 남겨진 후기가 없어서 후기는 참고하지 못했어요.</p>'}</div>
       ${others ? `<h3>다른 추천</h3><ul class="card others">${others}</ul>` : ''}
       ${chooseHtml(choose, '다른 관광지 근처에서 찾기')}
-      <small id="how-found">${ai ? '추천은 AI가 했어요.' : 'AI가 연결되지 않아 키워드로 찾은 결과예요.'} 그림은 예시예요.${notes.length ? ' 색칠된 문장은 방명록 원문이에요.' : ''}${p.type ? ' 영업 여부는 지도에서 확인해 주세요.' : ''}</small>
+      <small id="how-found">${ai ? '추천은 AI가 했어요.' : 'AI가 연결되지 않아 키워드로 찾은 결과예요.'} 그림은 예시예요.${notes.length ? ' 색칠된 후기는 방명록 원문이에요.' : ''}${p.type ? ' 영업 여부는 지도에서 확인해 주세요.' : ''}</small>
       <div class="cta"><button type="button" class="main" data-map="${index}">지도에서 보기</button></div>`, true);
   }
 
@@ -689,8 +703,8 @@
   async function askFor(question) {
     if (asking) asking.abort();
     const mine = asking = new AbortController();
-    showAnswer(`<h2>추천할 곳을 찾고 있어요</h2><p class="quote">“${esc(question)}”</p><p class="busy">관광지와 근처 가게 목록에서 가장 어울리는 곳을 고르는 중이에요</p>`);
-    const r = await window.Recommend.ask(question, here(), mine.signal);
+    showAnswer(`<h2>추천할 곳을 찾고 있어요</h2><p class="quote">“${esc(question)}”</p><p class="busy">후기와 관광지, 근처 가게를 살펴보며 고르는 중이에요</p>`);
+    const r = await window.Recommend.ask(question, here(), load().notes, mine.signal);
     if (asking !== mine) return;
     asking = null;
     showResult(r, question);
