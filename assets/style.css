@@ -70,6 +70,9 @@ body:has(.intro){padding-bottom:0}
 .top{position:relative;z-index:1;padding-block:22px 12px}
 .top h1{font-size:26px}
 .top p{color:var(--soft)}
+.random{text-wrap:pretty}
+.random span{white-space:nowrap;font-size:14px}
+.random span::before{content:"- "}
 .tabs{display:inline-flex;margin-top:12px;padding:4px;border-radius:28px;background:var(--line)}
 .tabs a{display:flex;align-items:center;min-height:44px;padding-inline:20px;border-radius:22px;font-weight:700;text-decoration:none}
 .tabs [aria-current]{background:var(--ink);color:#fff}

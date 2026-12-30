@@ -53,6 +53,12 @@
       { region: 'gunsan', spot: '은파관광지', text: '은파호수 물빛다리 야경이 정말 예뻤어요.', sample: true },
       { region: 'jeonju', spot: '한옥마을', text: '한옥마을 골목은 아침 일찍 걸어야 제맛!', sample: true },
       { region: 'jeonju', spot: '전주수목원', text: '숲에 오는 기분', sample: true },
+      { region: 'jeonju', spot: '덕진공원', text: '연못 가득 핀 연꽃을 보며 쉬어 가기 좋아요.', sample: true },
+      { region: 'jeonju', spot: '전주동물원', text: '동물 친구들 앞에서 아이가 한참을 웃었어요.', sample: true },
+      { region: 'gunsan', spot: '은파관광지', text: '벚꽃 필 때 다시 오고 싶은 길이에요.', sample: true },
+      { region: 'gunsan', spot: '금강호관광지', text: '철새 떼가 한꺼번에 날아오르는 모습이 장관이에요.', sample: true },
+      { region: 'iksan', spot: '미륵사지관광지', text: '넓은 절터에 서 있으니 마음이 차분해졌어요.', sample: true },
+      { region: 'iksan', spot: '왕궁보석테마 관광지', text: '전시실 보석이 하나하나 반짝여서 눈이 즐거웠어요.', sample: true },
     ],
   });
 
@@ -70,7 +76,7 @@
     }
     // 나중에 추가한 예시 글도 이미 쓰던 사람에게 보이게 한다
     for (const x of samples) {
-      if (!s.notes.some(n => n.sample && n.region === x.region && n.spot === x.spot)) s.notes.push(x);
+      if (!s.notes.some(n => n.sample && n.region === x.region && n.text === x.text)) s.notes.push(x);
     }
     return s;
   }
@@ -250,17 +256,26 @@
         <p>전주, 군산, 익산을 돌며 스탬프판을 채워 보세요.</p></div></div></div>`;
   }
 
-  const topHtml = (tab, sub) => `<header class="top"><div class="wrap"><h1>모두의 전북</h1><p>${sub}</p>
+  // 제목 아래에는 후기 하나를 무작위로 보여 준다. 화면을 옮길 때마다 바뀌고 같은 글이 잇따르지 않는다.
+  let lastQuote = '';
+  function randomQuote(s) {
+    const pool = s.notes.filter(n => n.text !== lastQuote);
+    const n = pool[Math.floor(Math.random() * pool.length)] || s.notes[0];
+    lastQuote = n.text;
+    return `“${esc(n.text)}” <span>${esc(n.spot ? shortName({ name: n.spot }) : byId(n.region).name)}</span>`;
+  }
+
+  const topHtml = (tab, s) => `<header class="top"><div class="wrap"><h1>모두의 전북</h1><p class="random">${randomQuote(s)}</p>
     <nav class="tabs" aria-label="화면 선택"><a href="#home" ${tab === 'home' ? 'aria-current="page"' : ''}>지도</a><a href="#stamps" ${tab === 'stamps' ? 'aria-current="page"' : ''}>내 도장</a></nav></div></header>`;
 
   function tileHtml(s, t) {
     const [x, y] = M.shapes[t.id].at;
     const pos = `style="left:${(x / M.w * 100).toFixed(1)}%;top:${(y / M.h * 100).toFixed(1)}%"`;
     if (!t.open) return `<li ${pos}><span class="tile closed">${t.name}<span class="sr"> 준비 중</span></span></li>`;
-    const n = count(s, t.id);
-    const done = n === MISSIONS.length;
+    const done = isDone(s, t.id);
+    const n = s.notes.filter(x => x.region === t.id).length;
     return `<li ${pos}><a class="tile ${done ? 'done' : 'open'}" data-region="${t.id}" href="#${t.id}">
-      <b>${n}/3</b><span>${t.name}</span><span class="sr">${done ? '여행 완료' : '도장을 모으는 중'}</span></a></li>`;
+      <b>${n}</b><span>${t.name}</span><span class="sr">후기 ${n}개, ${done ? '여행 완료' : '도장을 모으는 중'}</span></a></li>`;
   }
 
   function areaHtml(s, t) {
@@ -270,14 +285,13 @@
 
   function renderHome() {
     const s = load();
-    const left = OPEN.length - doneCount(s);
     // 테두리가 가려지지 않게 열린 지역을 나중에 그린다
     const areas = [...TILES].sort((a, b) => Boolean(a.open) - Boolean(b.open));
-    app.innerHTML = `${topHtml('home', left ? `아직 둘러볼 지역이 ${left}곳 남았어요` : '세 지역을 모두 여행했어요')}
+    app.innerHTML = `${topHtml('home', s)}
       <section class="sea" aria-label="전북 14개 시군 지도"><div class="land">
         <svg viewBox="-3 -3 ${M.w + 6} ${M.h + 6}" aria-hidden="true">${areas.map(t => areaHtml(s, t)).join('')}</svg>
         <ul class="map">${TILES.map(t => tileHtml(s, t)).join('')}</ul></div>
-        <p class="note">숫자는 모은 도장 수, 회색은 준비 중인 지역이에요. 경계: 통계청 2018</p></section>`;
+        <p class="note">숫자는 예시 글을 포함한 후기 수, 회색은 준비 중인 지역이에요. 경계: 통계청 2018</p></section>`;
     $('.land svg').onclick = e => {
       const area = e.target.closest('[data-region]');
       if (area) location.hash = area.dataset.region;
@@ -297,14 +311,14 @@
       return `<li class="${i < 2 ? (row % 2 ? 'to-left' : 'to-right') : 'to-down'}" style="grid-area:${row + 2}/${col}" data-region="${t.id}">
         <a href="#${t.id}" aria-label="${t.name} ${m.name} ${on ? '도장 받음' : '아직 비어 있음'}">${missionStamp(t.id, m.id, { on, tilt: i * 7 - 8 })}</a></li>`;
     }).join('')).join('');
-    app.innerHTML = `${topHtml('stamps', '한 지역에서 먹기, 가기, 남기기를 모으면 여행 완료')}
+    app.innerHTML = `${topHtml('stamps', s)}
       <div class="wrap board-page">
         <section><div class="score"><strong>${got} / ${all}</strong><b>${won ? '모두 채웠어요!' : `${all - got}개 남았어요`}</b></div>
         <ol class="board"><li class="end to-down" style="grid-area:1/1">${BUS}<b>출발</b></li>${board}
           <li class="end" style="grid-area:5/3">${FLAG}<b>도착</b></li>
           <li class="finish ${won ? 'won' : ''}" style="grid-area:5/1/6/3">${won
             ? '<strong>스탬프판 완성!</strong><span>세 지역을 모두 여행했어요</span>'
-            : `<strong>${doneCount(s)}/${OPEN.length} 지역 여행</strong><span>모두 채우면 도착</span>`}</li></ol></section>
+            : `<strong>${doneCount(s)}/${OPEN.length} 지역 여행</strong><span>아직 둘러볼 지역이 ${OPEN.length - doneCount(s)}곳 남았어요</span>`}</li></ol></section>
         <section><div class="score"><strong>${spots.filter(p => visited(s, p.region, p.id)).length} / ${spots.length}</strong><b>관광지 도장</b></div>
         <ul class="collect">${spots.map((p, i) => {
           const on = visited(s, p.region, p.id);
