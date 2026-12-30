@@ -79,11 +79,14 @@ window.Recommend = (() => {
   /* 후기 읽기: 질문과 후기에 함께 나오는 낱말을 찾는다 */
 
   const JOSA = /(에서|에게|으로|처럼|같은|이랑|하고|에|을|를|은|는|이|가|도|의|와|과|로|만|랑)$/;
-  const WHOLE = /(노을|마을|가을|아이|놀이|고양이|어린이|떡볶이|사이)$/; // 조사처럼 보이는 글자로 끝나는 낱말
+  const WHOLE = /^(노을|마을|가을|아이|놀이|고양이|어린이|떡볶이|사이)(에서|랑|에|을|를|은|는|이|가|도|의|와|과|로|만)?$/; // 조사처럼 보이는 글자로 끝나는 낱말
   const STOP = new Set('있 없 오 가 하 싶 싶어 싶은 싶다 느끼고 느낄 느껴 곳 것 수 더 정말 너무 진짜 좀 잘 안 못 그 이 저 나 우리 여기 거기 어디 근처 주변 추천 추천해줘 추천해주세요 알려줘 알려주세요 찾아줘 갈 볼 할 만한 좋은 좋아 좋았어요 있어요 있었어요 먹고 가고 보고 놀고 있는데 여행 관광지'.split(' '));
   const WEAK = new Set(['기분', '느낌', '분위기', '마음', '생각', '하루', '오늘']); // 이 말만 겹치면 닮았다고 보지 않는다
   const stems = t => new Set(t.replace(/[^가-힣a-z0-9\s]/gi, ' ').split(/\s+/).filter(Boolean)
-    .map(w => (w.length > 1 && !WHOLE.test(w) && w.replace(JOSA, '')) || w).filter(w => !STOP.has(w)));
+    .map(w => {
+      const whole = WHOLE.exec(w);
+      return whole ? whole[1] : (w.length > 1 && w.replace(JOSA, '')) || w;
+    }).filter(w => !STOP.has(w)));
 
   function common(question, review) {
     const asked = stems(question);
