@@ -162,6 +162,28 @@
     }
   }
 
+  // 도장을 새로 찍으면 'new', 이미 있으면 'already', 저장하지 못하면 'full'
+  function award(region, mission) {
+    const s = load();
+    if (has(s, region, mission)) return 'already';
+    s.stamps[region] = { ...s.stamps[region], [mission]: true };
+    return save(s) ? 'new' : 'full';
+  }
+
+  function announce(result, region, mission) {
+    if (result === 'new') celebrate(region, mission);
+    else if (result === 'already') {
+      popup({
+        art: stampArt(region, mission),
+        title: '이미 받은 도장이에요',
+        text: `${byId(region).name} ${missionOf(mission).name} 도장은 벌써 찍혀 있어요.`,
+        actions: [{ label: '확인', kind: 'main' }],
+      });
+    } else {
+      popup({ title: '도장을 저장하지 못했어요', text: '브라우저 저장 공간이 가득 찼어요. 공간을 비운 뒤 다시 스캔해 주세요.', actions: [{ label: '확인', kind: 'main' }] });
+    }
+  }
+
   // QR 주소: index.html#stamp-<지역>-<eat|go>
   function openQr(region, mission) {
     const tile = byId(region);
@@ -178,27 +200,9 @@
       popup({ title: `${tile.name}, 아직 준비 중이에요`, text: '지금은 전주, 군산, 익산에서 도장을 받을 수 있어요.', actions: [{ label: '확인', kind: 'main' }] });
       return;
     }
-    const s = load();
-    const already = has(s, region, mission);
-    if (!already) {
-      s.stamps[region] = { ...s.stamps[region], [mission]: true };
-      if (!save(s)) {
-        render();
-        popup({ title: '도장을 저장하지 못했어요', text: '브라우저 저장 공간이 가득 찼어요. 공간을 비운 뒤 QR을 다시 찍어 주세요.', actions: [{ label: '확인', kind: 'main' }] });
-        return;
-      }
-    }
+    const result = award(region, mission);
     render();
-    if (already) {
-      popup({
-        art: stampArt(region, mission),
-        title: '이미 받은 도장이에요',
-        text: `${tile.name} ${missionOf(mission).name} 도장은 벌써 찍혀 있어요.`,
-        actions: [{ label: '확인', kind: 'main' }],
-      });
-    } else {
-      celebrate(region, mission);
-    }
+    announce(result, region, mission);
   }
 
   /* ---------- 홈 ---------- */
@@ -298,6 +302,11 @@
       <p>${esc(n.text)}</p><small>${n.sample ? '예시 글' : day(n.at)}${n.spot ? '' : ' · 관광지 구분 전에 쓴 글'}</small></li>`).join('');
   }
 
+  // 현장에 가지 않고 도장을 시험해 보는 가상 QR
+  const demoQr = mission => `<div class="demo"><img src="assets/demo-qr.svg" width="150" height="150" alt="체험용 가상 QR 코드">
+    <button type="button" class="main" id="scan-${mission}" data-scan="${mission}">스캔하십니까?</button>
+    <small>체험용 가상 QR이에요</small></div>`;
+
   const spotNow = region => window.SPOTS[region][$('#near').value];
 
   // 입력 중인 방명록은 건드리지 않고 도장과 글 목록만 새로 그린다
@@ -305,6 +314,10 @@
     const s = load();
     $('#slots').innerHTML = slotsHtml(s, region);
     $('#progress').textContent = progressText(s, region);
+    app.querySelectorAll('[data-scan]').forEach(b => {
+      b.disabled = has(s, region, b.dataset.scan);
+      b.textContent = b.disabled ? `${missionOf(b.dataset.scan).name} 도장 완료` : '스캔하십니까?';
+    });
     $('#notes').innerHTML = notesHtml(s, region, spotNow(region).name);
   }
 
@@ -318,12 +331,14 @@
       <div class="wrap" data-region="${tile.id}">
         <section id="sec-go"><h2>가기: ${tile.name} 관광지 ${spots.length}곳</h2>
           <p class="lead">관광지에 있는 QR을 찍으면 가기 도장을 받아요.</p>
+          ${demoQr('go')}
           <ul class="spots">${spots.map(spotHtml).join('')}</ul></section>
         <div id="sec-eat" class="by-spot">
           <div class="pick"><label for="near">관광지 선택</label>
             <select id="near">${spots.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>
           <section><h2>먹기: <span id="shops-spot"></span>에서 가까운 가게</h2>
             <p class="lead">가게에 있는 QR을 찍으면 먹기 도장을 받아요. 거리는 직선거리예요.</p>
+            ${demoQr('eat')}
             <div id="shops" class="cols"></div></section>
           <section id="sec-leave"><h2>남기기: <span id="notes-spot"></span> 방명록</h2>
           <form id="note-form" novalidate>
@@ -350,6 +365,13 @@
       const b = e.target.closest('button');
       if (b) document.getElementById(b.dataset.to).scrollIntoView();
     };
+    app.querySelectorAll('[data-scan]').forEach(b => {
+      b.onclick = () => {
+        const result = award(tile.id, b.dataset.scan);
+        refreshRegion(tile.id);
+        announce(result, tile.id, b.dataset.scan);
+      };
+    });
     setupForm(tile.id);
   }
 
