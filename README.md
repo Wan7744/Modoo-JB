@@ -13,7 +13,7 @@ AI 기반 둘레길 관광 및 지역 상권 활성화 플랫폼
 | `tools/build_data.py` | `data/`의 CSV를 `assets/data.js`로 변환 |
 
 - 도장 주소: `index.html#stamp-<jeonju|gunsan|iksan>-<eat|go>` (예: `index.html#stamp-jeonju-eat`)
-- 남기기 도장은 방명록을 쓰면 찍힙니다.
+- 방명록은 관광지별로 나뉘고, 한 지역의 어느 관광지에든 글을 쓰면 그 지역의 남기기 도장이 찍힙니다.
 - CSV를 바꾼 뒤에는 `python3 tools/build_data.py`를 실행하세요.
 - 시작 상태는 `assets/app.js`의 `initialState`에 있습니다.
 - 도장과 방명록은 접속한 브라우저의 localStorage에만 저장됩니다.

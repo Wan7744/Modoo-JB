@@ -52,18 +52,28 @@
       iksan: {},
     },
     notes: [
-      { region: 'gunsan', text: '은파호수 물빛다리 야경이 정말 예뻤어요.', sample: true },
-      { region: 'jeonju', text: '한옥마을 골목은 아침 일찍 걸어야 제맛!', sample: true },
+      { region: 'gunsan', spot: '은파관광지', text: '은파호수 물빛다리 야경이 정말 예뻤어요.', sample: true },
+      { region: 'jeonju', spot: '한옥마을', text: '한옥마을 골목은 아침 일찍 걸어야 제맛!', sample: true },
     ],
   });
 
   let memory = null; // 브라우저 저장소를 쓸 수 없을 때만 사용
 
+  // 관광지별 방명록이 생기기 전에 저장된 예시 글에 관광지를 채운다.
+  // 직접 쓴 옛 글은 어느 관광지인지 알 수 없으므로 그대로 두고 모든 관광지에서 보여 준다.
+  function upgrade(s) {
+    const samples = initialState().notes;
+    for (const n of s.notes) {
+      if (n.sample && !n.spot) n.spot = samples.find(x => x.region === n.region)?.spot;
+    }
+    return s;
+  }
+
   function load() {
     if (memory) return memory;
     try {
       const s = JSON.parse(localStorage.getItem(KEY));
-      if (s && s.stamps && Array.isArray(s.notes)) return s;
+      if (s && s.stamps && Array.isArray(s.notes)) return upgrade(s);
     } catch { /* 저장소가 막혔거나 값이 깨졌으면 처음 상태로 */ }
     return initialState();
   }
@@ -280,20 +290,22 @@
   const shopsHtml = p => `<div><h3>식사</h3><ul class="shops">${p.meals.map(shopHtml).join('')}</ul></div>
     <div><h3>카페와 간식</h3><ul class="shops">${p.snacks.map(shopHtml).join('')}</ul></div>`;
 
-  function notesHtml(s, region) {
-    const list = s.notes.filter(n => n.region === region);
-    if (!list.length) return '<li class="none">아직 남긴 글이 없어요. 첫 줄을 남겨 보세요.</li>';
+  function notesHtml(s, region, spot) {
+    const list = s.notes.filter(n => n.region === region && (!n.spot || n.spot === spot));
+    if (!list.length) return '<li class="none">아직 이 관광지에 남긴 글이 없어요. 첫 줄을 남겨 보세요.</li>';
     // 사진은 앱이 직접 만든 JPEG data URL만 보여 준다
     return list.map(n => `<li>${/^data:image\/jpeg;base64,/.test(n.photo || '') ? `<img src="${esc(n.photo)}" alt="방명록에 함께 올린 사진">` : ''}
-      <p>${esc(n.text)}</p><small>${n.sample ? '예시 글' : day(n.at)}</small></li>`).join('');
+      <p>${esc(n.text)}</p><small>${n.sample ? '예시 글' : day(n.at)}${n.spot ? '' : ' · 관광지 구분 전에 쓴 글'}</small></li>`).join('');
   }
+
+  const spotNow = region => window.SPOTS[region][$('#near').value];
 
   // 입력 중인 방명록은 건드리지 않고 도장과 글 목록만 새로 그린다
   function refreshRegion(region) {
     const s = load();
     $('#slots').innerHTML = slotsHtml(s, region);
     $('#progress').textContent = progressText(s, region);
-    $('#notes').innerHTML = notesHtml(s, region);
+    $('#notes').innerHTML = notesHtml(s, region, spotNow(region).name);
   }
 
   function renderRegion(tile) {
@@ -307,28 +319,33 @@
         <section id="sec-go"><h2>가기: ${tile.name} 관광지 ${spots.length}곳</h2>
           <p class="lead">관광지에 있는 QR을 찍으면 가기 도장을 받아요.</p>
           <ul class="spots">${spots.map(spotHtml).join('')}</ul></section>
-        <section id="sec-eat"><h2>먹기: 관광지에서 가까운 가게</h2>
-          <p class="lead">가게에 있는 QR을 찍으면 먹기 도장을 받아요. 거리는 직선거리예요.</p>
-          <label for="near">기준 관광지</label>
-          <select id="near">${spots.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select>
-          <div id="shops" class="cols"></div></section>
-        <section id="sec-leave"><h2>남기기: 방명록</h2>
+        <div id="sec-eat" class="by-spot">
+          <div class="pick"><label for="near">관광지 선택</label>
+            <select id="near">${spots.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select></div>
+          <section><h2>먹기: <span id="shops-spot"></span>에서 가까운 가게</h2>
+            <p class="lead">가게에 있는 QR을 찍으면 먹기 도장을 받아요. 거리는 직선거리예요.</p>
+            <div id="shops" class="cols"></div></section>
+          <section id="sec-leave"><h2>남기기: <span id="notes-spot"></span> 방명록</h2>
           <form id="note-form" novalidate>
             <label for="note-text">한 줄 남기기 <em>필수</em></label>
-            <input id="note-text" maxlength="${MAX_TEXT}" autocomplete="off" placeholder="${tile.name}에서 좋았던 순간을 적어 주세요" aria-describedby="note-error">
+            <input id="note-text" maxlength="${MAX_TEXT}" autocomplete="off" placeholder="이곳에서 좋았던 순간을 적어 주세요" aria-describedby="note-error">
             <span class="picked"><label class="file" for="note-photo">사진 고르기 (선택)</label><input id="note-photo" type="file" accept="image/*">
             <span id="preview" hidden><img alt="고른 사진 미리보기"><button type="button" id="photo-off">사진 빼기</button></span></span>
             <p id="note-error" role="alert"></p>
             <button class="main">방명록 남기기</button>
           </form>
           <ul id="notes" class="notes"></ul></section>
+        </div>
       </div>`;
 
-    refreshRegion(tile.id);
-    const near = $('#near');
-    const drawShops = () => { $('#shops').innerHTML = shopsHtml(spots[near.value]); };
-    near.onchange = drawShops;
-    drawShops();
+    const drawSpot = () => {
+      const spot = spotNow(tile.id);
+      $('#shops-spot').textContent = $('#notes-spot').textContent = spot.name;
+      $('#shops').innerHTML = shopsHtml(spot);
+      refreshRegion(tile.id);
+    };
+    $('#near').onchange = drawSpot;
+    drawSpot();
     $('#slots').onclick = e => {
       const b = e.target.closest('button');
       if (b) document.getElementById(b.dataset.to).scrollIntoView();
@@ -406,7 +423,7 @@
       }
       const s = load();
       const first = !has(s, region, 'leave');
-      s.notes.unshift({ region, text: value, photo, at: Date.now() });
+      s.notes.unshift({ region, spot: spotNow(region).name, text: value, photo, at: Date.now() });
       s.stamps[region] = { ...s.stamps[region], leave: true };
       if (!save(s)) {
         error.textContent = photo

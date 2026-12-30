@@ -84,7 +84,12 @@ dl div{display:flex;gap:12px}
 dt{flex:none;color:var(--soft)}
 .links{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:auto}
 .links a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
-#near{display:block;width:100%;max-width:340px;margin-block:4px 22px}
+/* 관광지를 바꾸면 가게와 방명록이 함께 바뀌므로 두 구역 내내 위에 붙어 있는다 */
+.by-spot{padding-top:28px}
+.pick{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:14px;background:#fff;border-bottom:2px solid var(--c);padding-block:10px}
+.pick label{flex:none;font-weight:700}
+#near{flex:1;max-width:340px}
+.by-spot section{padding-top:26px;scroll-margin-top:68px}
 .cols h3{border-bottom:2px solid var(--ink);padding-bottom:8px}
 .cols>div{padding-bottom:18px}
 .shops a{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding-block:9px;border-bottom:1px solid var(--line);text-decoration:none}
